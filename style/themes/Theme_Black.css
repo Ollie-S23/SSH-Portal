@@ -1,0 +1,72 @@
+/* Theme_Black.css: built-in theme "Basic (Black)".
+   One theme = one file = one rule. To make your own, use "Export template" in the app
+   (Theme box) and follow the instructions at the top of Theme_TEMPLATE.css.
+
+   DEFAULT THEME: the extra ":root," in the selector below makes this the fallback whenever
+   no other theme is selected, for example after an imported theme is removed. If you change
+   DEFAULT_THEME in functions/theme-init.js, move that ":root," to the new default theme's file. */
+
+:root,
+:root[data-theme="black"] {
+  /* Basics */
+  --theme-name: "Basic (Black)";
+  color-scheme: dark;
+  --acc-rgb: 79, 163, 255;
+  --accent: #4fa3ff;
+  --bg: #1e1e1e;
+  --grid: transparent;
+  --grid-size: 40px;
+  --text: #e6e6e6;
+  --muted: #b8b8b8;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --radius: 2px;
+  --radius-lg: 0;
+
+  /* Panels, sidebar and top bar */
+  --panel: transparent;
+  --panel-border: #555;
+  --panel-shadow: none;
+  --sidebar-bg: #252526;
+  --sidebar-border: #555;
+  --bar-bg: #252526;
+  --bar-border: #555;
+  --bar-shadow: none;
+  --fieldset-border: #555;
+  --list-bg: #1b1b1b;
+  --list-border: #6a6a6a;
+
+  /* Inputs */
+  --input-bg: #2d2d2d;
+  --input-border: #6a6a6a;
+  --focus-border: #4fa3ff;
+  --focus-shadow: 0 0 0 1px #4fa3ff;
+  --option-bg: #2d2d2d;
+
+  /* Buttons */
+  --btn-bg: #3a3a3a;
+  --btn-hover: #4a4a4a;
+  --btn-text: #e6e6e6;
+  --btn-border: #6a6a6a;
+  --btn-hover-border: #4fa3ff;
+
+  /* Tabs */
+  --tab-text: #e6e6e6;
+  --tab-active-bg: #1e1e1e;
+  --tab-active-text: #fff;
+  --tab-active-border: #8a8a8a;
+  --tab-glow: none;
+
+  /* Headings and labels */
+  --h1-color: #e6e6e6;
+  --h1-size: 16px;
+  --h1-spacing: 0;
+  --h1-case: none;
+  --h1-glow: none;
+  --label-case: none;
+  --label-spacing: 0;
+  --label-size: 13px;
+
+  /* Alerts */
+  --danger: #ff7b7b;
+  --del: #ff7b7b;
+}

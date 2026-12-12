@@ -16,8 +16,10 @@ The portable .exe appears in the `dist` folder.
 ## Folder layout
 
     index.html            the app screen
-    functions/            all JavaScript (main.js starts the app)
-    style/style.css       styles and themes
+    config.yaml           turns features on/off (true/false)
+    functions/            all JavaScript (main.js starts the app; config.js reads config.yaml)
+    style/style.css       main stylesheet (layout; loads the themes)
+    style/themes/         one Theme_<Name>.css per theme, plus Theme_TEMPLATE.css
     style/icons/          icons (SSH_Portal_Icon_Sqaure.png is the app icon)
 
 ## Using it
@@ -36,9 +38,13 @@ The portable .exe appears in the `dist` folder.
   a tab for every port that answers HTTP or HTTPS. Ports bound only to localhost are tunnelled
   automatically. Up to 12 are added, and the tab names come from each page's title.
   This needs a normal shell login on the server. Ports you listed by hand are not added twice.
-- **Theme**: bottom of the left sidebar. Futuristic (Blue, Red, Green) or Basic (White, Black).
-  Your choice is remembered. To add a theme, add a `:root[data-theme="..."]` block in `style/style.css`,
-  an `<option>` in `index.html`, the name in `functions/theme-init.js`, and a colour entry in `PALETTE` in `functions/main.js`.
+- **Theme**: bottom of the left sidebar. Built-in: Futuristic (Blue, Red, Green) and Basic (White, Black). The default is Black (`DEFAULT_THEME` in `functions/theme-init.js`).
+  Your choice is remembered. If the chosen theme is ever removed, the app goes back to the default and says so.
+  - **Import…** adds one or more `Theme_<Name>.css` files. They are checked first (file name format, one rule, every setting present, unique id and display name, no `@import`/`url()`/markup) and a clear reason is shown for any that are refused.
+  - **Export…** saves the selected theme as a file. **Template…** saves `Theme_TEMPLATE.css`, which explains every setting and the file name format (`Theme_<Name>.css`, letters/numbers/hyphens, unique).
+  - **Delete** removes an imported theme (built-in ones cannot be deleted). Imported themes live in the app's data folder, in `themes`.
+  - To make a built-in theme the default, move the `:root,` prefix in its file and change `DEFAULT_THEME`.
+  - Checker code: `functions/themes.js`.
 - **Saved / Recent**: click an entry to fill the form. Tick "Keep in the Saved list" to pin it.
   Recent keeps the last 15 unsaved connections.
 - If SSH fails, you get "Failed: <reason>" and no pages open.
@@ -58,3 +64,12 @@ The portable .exe appears in the `dist` folder.
 - https://www.electronjs.org/docs/latest/tutorial/security
 - https://github.com/mscdex/ssh2
 - https://www.electron.build/
+
+## Turning features on and off (config.yaml)
+
+`config.yaml` lists every feature with a comment. Change `true` to `false` to turn one off, or comment the line out
+(`#`) to use its default (on). Close and reopen the app to apply. Switched-off features are hidden and also refused by the program.
+Sections: `connection` (password / key login, auto-detect and its page limit, custom pages, SSH tunnels, self-signed certificates),
+`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect), `themes` (theme picker, import, export, template, delete).
+The app looks for it next to the `.exe` first, so the portable build can be changed without rebuilding; otherwise it uses the copy built in.
+The server identity check (host key) and "passwords are never stored" can't be turned off.

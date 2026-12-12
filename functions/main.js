@@ -9,6 +9,8 @@ const fs = require('fs');
 const { openSsh } = require('./ssh');
 const { openTunnel } = require('./tunnel');
 const { discover } = require('./discover');
+const themesLib = require('./themes');
+const { loadConfig } = require('./config');
 const { createStore, upsertConnection, cleanPages } = require('./store');
 
 // Must match the height of #bar in style.css.
@@ -28,6 +30,15 @@ let currentId = null;
  */
 let session = null;
 
+// Feature switches from config.yaml. Looked for next to the .exe first (so it can be edited
+// without rebuilding), then in the project folder or inside the packaged app.
+const config = loadConfig([
+  ...(app.isPackaged ? [path.join(process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath), 'config.yaml')] : []),
+  path.join(__dirname, '..', 'config.yaml'),
+]);
+const F = config.features;
+const OFF = 'Turned off in config.yaml.';
+
 const effectivePort = (u) => u.port || (u.protocol === 'https:' ? '443' : '80');
 
 // A URL belongs to this session if it is the server itself or one of our tunnels.
@@ -37,20 +48,15 @@ function isOwn(u) {
   return u.hostname === '127.0.0.1' && session.tunnelPorts.has(Number(u.port));
 }
 
-// Colours used by the pages the main process draws itself (window background, load errors).
-// Keep in step with the themes in style.css.
-const PALETTE = {
-  blue: { bg: '#020b14', text: '#9fe8ff', accent: '#00e5ff', danger: '#ff6b6b' },
-  red: { bg: '#0f0305', text: '#ffd0d0', accent: '#ff4d4d', danger: '#ffd166' },
-  green: { bg: '#010f07', text: '#b8ffd6', accent: '#39ff88', danger: '#ff6b6b' },
-  white: { bg: '#f0f0f0', text: '#222222', accent: '#0066cc', danger: '#c00000' },
-  black: { bg: '#1e1e1e', text: '#e6e6e6', accent: '#4fa3ff', danger: '#ff7b7b' },
-};
-let theme = 'blue';
+// Colours for the pages this process draws itself (window background, page-load error screens).
+// renderer.js reads them from the active theme and sends them here, so they always match.
+// These are only the starting values (the default theme) until it does.
+const COLOR_RE = /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*[0-9.]+\s*)?\))$/;
+let palette = { bg: '#1e1e1e', text: '#e6e6e6', accent: '#4fa3ff', danger: '#ff7b7b' };
 
 function errorPage(page, detail) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const c = PALETTE[theme];
+  const c = palette;
   const html = `<body style="background:${c.bg};color:${c.text};font-family:Segoe UI,sans-serif;text-align:center;padding-top:15vh">
     <h2 style="color:${c.danger}">Couldn't open ${esc(page.name)}</h2>
     <p>${esc(detail)}</p>
@@ -147,14 +153,122 @@ app.on('certificate-error', (event, _wc, url, _error, _cert, callback) => {
 });
 
 ipcMain.handle('get-state', () => ({ connections: store.getConnections() }));
+ipcMain.handle('get-config', () => ({ features: F, warnings: config.warnings }));
 
-ipcMain.handle('set-theme', (_e, name) => {
-  if (!Object.hasOwn(PALETTE, name)) return;
-  theme = name;
-  win.setBackgroundColor(PALETTE[name].bg);
+ipcMain.handle('set-theme', (_e, colors) => {
+  const next = {};
+  for (const key of ['bg', 'text', 'accent', 'danger']) {
+    if (typeof colors?.[key] !== 'string' || !COLOR_RE.test(colors[key])) return; // ignore anything odd
+    next[key] = colors[key];
+  }
+  palette = next;
+  win.setBackgroundColor(palette.bg);
+});
+
+// ---- Themes: built-in ones live in style/themes, imported ones in the app's data folder ----
+
+const BUILTIN_THEMES_DIR = path.join(__dirname, '..', 'style', 'themes');
+const importedThemesDir = () => path.join(app.getPath('userData'), 'themes');
+
+function loadThemes() {
+  const builtin = themesLib.readThemeDir(BUILTIN_THEMES_DIR, { builtin: true });
+  const imported = themesLib.readThemeDir(importedThemesDir(), {
+    existingIds: builtin.themes.map((t) => t.id),
+    existingNames: builtin.themes.map((t) => t.name),
+  });
+  return { builtin: builtin.themes, imported: imported.themes, problems: [...builtin.problems, ...imported.problems] };
+}
+
+ipcMain.handle('list-themes', () => {
+  const { builtin, imported, problems } = loadThemes();
+  return {
+    themes: [
+      ...builtin.map(({ id, name }) => ({ id, name, builtin: true })),
+      ...imported.map(({ id, name, css }) => ({ id, name, builtin: false, css })),
+    ],
+    problems,
+  };
+});
+
+ipcMain.handle('import-themes', async () => {
+  if (!F.themes.import) return { canceled: true };
+  const pick = await dialog.showOpenDialog(win, {
+    title: 'Import theme',
+    filters: [{ name: 'Theme CSS', extensions: ['css'] }],
+    properties: ['openFile', 'multiSelections'],
+  });
+  if (pick.canceled) return { canceled: true };
+  const { builtin, imported: already } = loadThemes();
+  const ids = new Set([...builtin, ...already].map((t) => t.id));
+  const names = new Set([...builtin, ...already].map((t) => t.name));
+  const imported = [];
+  const errors = [];
+  for (const file of pick.filePaths) {
+    const result = themesLib.importThemeFile(file, { userDir: importedThemesDir(), existingIds: ids, existingNames: names });
+    if (result.ok) {
+      ids.add(result.theme.id);
+      names.add(result.theme.name);
+      imported.push({ id: result.theme.id, name: result.theme.name });
+    } else {
+      errors.push({ fileName: path.basename(file), errors: result.errors });
+    }
+  }
+  return { canceled: false, imported, errors };
+});
+
+async function saveThemeFile(defaultName, text) {
+  const result = await dialog.showSaveDialog(win, {
+    title: 'Save theme file',
+    defaultPath: path.join(app.getPath('documents'), defaultName),
+    filters: [{ name: 'Theme CSS', extensions: ['css'] }],
+  });
+  if (result.canceled || !result.filePath) return { canceled: true };
+  try {
+    fs.writeFileSync(result.filePath, text);
+    return { path: result.filePath };
+  } catch (err) {
+    return { error: `Couldn't save the file: ${err.message}` };
+  }
+}
+
+ipcMain.handle('export-theme', (_e, id) => {
+  if (!F.themes.export) return { error: OFF };
+  const { builtin, imported } = loadThemes();
+  const theme = typeof id === 'string' ? [...builtin, ...imported].find((t) => t.id === id) : null;
+  if (!theme) return { error: 'That theme no longer exists.' };
+  return saveThemeFile(theme.fileName, themesLib.forExport(theme.css));
+});
+
+ipcMain.handle('export-template', () => {
+  if (!F.themes.template) return { error: OFF };
+  let text;
+  try {
+    text = fs.readFileSync(path.join(BUILTIN_THEMES_DIR, 'Theme_TEMPLATE.css'), 'utf8');
+  } catch {
+    return { error: "Couldn't find Theme_TEMPLATE.css in style/themes." };
+  }
+  return saveThemeFile('Theme_TEMPLATE.css', text);
+});
+
+ipcMain.handle('delete-theme', async (_e, id) => {
+  if (!F.themes.delete) return { error: OFF };
+  const { imported } = loadThemes();
+  const theme = typeof id === 'string' ? imported.find((t) => t.id === id) : null;
+  if (!theme) return { error: 'Only imported themes can be deleted.' };
+  const answer = await dialog.showMessageBox(win, {
+    type: 'question',
+    buttons: ['Delete', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    message: `Delete the theme "${theme.name}"?`,
+    detail: 'The app will go back to the default theme.',
+  });
+  if (answer.response !== 0) return { canceled: true };
+  return themesLib.removeThemeFile(importedThemesDir(), theme.fileName) ? { ok: true } : { error: "Couldn't delete the theme file." };
 });
 
 ipcMain.handle('pick-key', async () => {
+  if (!F.connection.key_file_login) return null;
   const result = await dialog.showOpenDialog(win, {
     title: 'Choose your private key file',
     defaultPath: path.join(os.homedir(), '.ssh'),
@@ -176,7 +290,9 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   if (!HOST_RE.test(host)) return { ok: false, error: 'Enter a valid IP address or hostname.' };
   if (!Number.isInteger(port) || port < 1 || port > 65535) return { ok: false, error: 'Port must be 1 to 65535.' };
   if (!USER_RE.test(username)) return { ok: false, error: 'Enter a valid username.' };
-  const cleaned = cleanPages(d.pages);
+  if (authType === 'password' && !F.connection.password_login) return { ok: false, error: `Password login is ${OFF.toLowerCase()}` };
+  if (authType === 'key' && !F.connection.key_file_login) return { ok: false, error: `Key file login is ${OFF.toLowerCase()}` };
+  const cleaned = cleanPages(F.connection.custom_pages ? d.pages : []);
   if (cleaned.error) return { ok: false, error: cleaned.error };
 
   let password;
@@ -215,14 +331,14 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   const addPage = async (p) => {
     let pageHost = host;
     let pagePort = p.port;
-    if (p.tunnel) {
+    if (p.tunnel && F.connection.ssh_tunnels) {
       const t = await openTunnel(conn, p.port);
       tunnels.push(t);
       tunnelPorts.add(t.port);
       pageHost = '127.0.0.1';
       pagePort = t.port;
     }
-    if (p.scheme === 'https') certTargets.add(`${pageHost}:${pagePort}`);
+    if (p.scheme === 'https' && F.connection.accept_self_signed_certs) certTargets.add(`${pageHost}:${pagePort}`);
     pages.push({ id: `p${pages.length}`, name: p.name, url: `${p.scheme}://${pageHost}:${pagePort}${p.path}` });
   };
   try {
@@ -236,9 +352,13 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   // Optional: ask the server which ports are serving web pages and add a tab for each.
   // Ports bound only to localhost are reached through an SSH tunnel automatically.
   let notice = '';
-  if (d.autoDetect) {
+  const wantDetect = Boolean(d.autoDetect) && F.connection.auto_detect;
+  if (wantDetect) {
     try {
-      const found = (await discover(conn, new Set(cleaned.pages.map((p) => p.port)))).slice(0, 12);
+      // Pages that only listen on the server's localhost need a tunnel, so skip them if tunnels are off.
+      const found = (await discover(conn, new Set(cleaned.pages.map((p) => p.port))))
+        .filter((f) => F.connection.ssh_tunnels || !f.local)
+        .slice(0, F.connection.auto_detect_max_pages);
       const used = new Set(pages.map((p) => p.name));
       for (const f of found) {
         let pageName = f.title ? f.title.slice(0, 24) : `Port ${f.port}`;
@@ -264,19 +384,27 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   // Remember the server's identity (first use) and the connection details.
   // Passwords and passphrases are never stored.
   if (result.fingerprint) store.setKnownHost(hostKey, result.fingerprint);
-  store.setConnections(
-    upsertConnection(store.getConnections(), {
-      name,
-      host,
-      port,
-      username,
-      authType,
-      keyPath: authType === 'key' ? keyPath : '',
-      pages: cleaned.pages,
-      autoDetect: Boolean(d.autoDetect),
-      saved: Boolean(d.save),
-    }),
-  );
+  const keepSaved = Boolean(d.save) && F.saved.saved_list;
+  if (keepSaved || F.saved.recent_list) {
+    store.setConnections(
+      upsertConnection(
+        store.getConnections(),
+        {
+          name,
+          host,
+          port,
+          username,
+          authType,
+          keyPath: authType === 'key' ? keyPath : '',
+          pages: cleaned.pages,
+          autoDetect: wantDetect,
+          saved: keepSaved,
+        },
+        Date.now(),
+        F.saved.recent_max,
+      ),
+    );
+  }
 
   return {
     ok: true,
@@ -304,10 +432,13 @@ ipcMain.handle('clear-recents', () => {
 ipcMain.handle('select-tab', (_e, id) => showTab(id));
 
 ipcMain.handle('reload', () => {
+  if (!F.tabs.reload_button) return;
   if (currentId && views[currentId]) views[currentId].webContents.reloadIgnoringCache();
 });
 
-ipcMain.handle('disconnect', () => teardown());
+ipcMain.handle('disconnect', () => {
+  if (F.tabs.disconnect_button) teardown();
+});
 
 function createWindow() {
   win = new BrowserWindow({
@@ -315,7 +446,7 @@ function createWindow() {
     height: 800,
     minWidth: 860,
     minHeight: 560,
-    backgroundColor: '#020b14',
+    backgroundColor: palette.bg,
     title: 'SSH Portal',
     icon: path.join(__dirname, '..', 'style', 'icons', 'SSH_Portal_Icon_Sqaure.png'),
     webPreferences: {

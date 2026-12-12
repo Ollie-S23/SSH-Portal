@@ -1,0 +1,67 @@
+/* Theme_White.css: built-in theme "Basic (White)".
+   One theme = one file = one rule. To make your own, use "Export template" in the app
+   (Theme box) and follow the instructions at the top of Theme_TEMPLATE.css. */
+
+:root[data-theme="white"] {
+  /* Basics */
+  --theme-name: "Basic (White)";
+  color-scheme: light;
+  --acc-rgb: 0, 120, 215;
+  --accent: #0078d7;
+  --bg: #f0f0f0;
+  --grid: transparent;
+  --grid-size: 40px;
+  --text: #000;
+  --muted: #222;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --radius: 2px;
+  --radius-lg: 0;
+
+  /* Panels, sidebar and top bar */
+  --panel: transparent;
+  --panel-border: #a0a0a0;
+  --panel-shadow: none;
+  --sidebar-bg: #f0f0f0;
+  --sidebar-border: #a0a0a0;
+  --bar-bg: #f0f0f0;
+  --bar-border: #a0a0a0;
+  --bar-shadow: none;
+  --fieldset-border: #a0a0a0;
+  --list-bg: #fff;
+  --list-border: #7a7a7a;
+
+  /* Inputs */
+  --input-bg: #fff;
+  --input-border: #7a7a7a;
+  --focus-border: #0078d7;
+  --focus-shadow: 0 0 0 1px #0078d7;
+  --option-bg: #fff;
+
+  /* Buttons */
+  --btn-bg: #e1e1e1;
+  --btn-hover: #e5f1fb;
+  --btn-text: #000;
+  --btn-border: #adadad;
+  --btn-hover-border: #0078d7;
+
+  /* Tabs */
+  --tab-text: #000;
+  --tab-active-bg: #fff;
+  --tab-active-text: #000;
+  --tab-active-border: #7a7a7a;
+  --tab-glow: none;
+
+  /* Headings and labels */
+  --h1-color: #000;
+  --h1-size: 16px;
+  --h1-spacing: 0;
+  --h1-case: none;
+  --h1-glow: none;
+  --label-case: none;
+  --label-spacing: 0;
+  --label-size: 13px;
+
+  /* Alerts */
+  --danger: #c00000;
+  --del: #c00000;
+}

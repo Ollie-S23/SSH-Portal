@@ -1,0 +1,67 @@
+/* Theme_Red.css: built-in theme "Futuristic (Red)".
+   One theme = one file = one rule. To make your own, use "Export template" in the app
+   (Theme box) and follow the instructions at the top of Theme_TEMPLATE.css. */
+
+:root[data-theme="red"] {
+  /* Basics */
+  --theme-name: "Futuristic (Red)";
+  color-scheme: dark;
+  --acc-rgb: 255, 77, 77;
+  --accent: rgb(var(--acc-rgb));
+  --bg: #0f0305;
+  --grid: rgba(var(--acc-rgb), 0.05);
+  --grid-size: 40px;
+  --text: #ffe3e3;
+  --muted: #ff9a9a;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --radius: 6px;
+  --radius-lg: 12px;
+
+  /* Panels, sidebar and top bar */
+  --panel: rgba(var(--acc-rgb), 0.06);
+  --panel-border: var(--accent);
+  --panel-shadow: 0 0 24px rgba(var(--acc-rgb), 0.25), inset 0 0 18px rgba(var(--acc-rgb), 0.08);
+  --sidebar-bg: rgba(30, 6, 9, 0.85);
+  --sidebar-border: rgba(var(--acc-rgb), 0.4);
+  --bar-bg: #1c0609;
+  --bar-border: var(--accent);
+  --bar-shadow: 0 0 14px rgba(var(--acc-rgb), 0.3);
+  --fieldset-border: rgba(var(--acc-rgb), 0.35);
+  --list-bg: transparent;
+  --list-border: transparent;
+
+  /* Inputs */
+  --input-bg: rgba(0, 0, 0, 0.35);
+  --input-border: rgba(var(--acc-rgb), 0.4);
+  --focus-border: var(--accent);
+  --focus-shadow: 0 0 8px rgba(var(--acc-rgb), 0.5);
+  --option-bg: #1c0609;
+
+  /* Buttons */
+  --btn-bg: rgba(var(--acc-rgb), 0.08);
+  --btn-hover: rgba(var(--acc-rgb), 0.22);
+  --btn-text: var(--accent);
+  --btn-border: var(--accent);
+  --btn-hover-border: var(--accent);
+
+  /* Tabs */
+  --tab-text: #ffa8a8;
+  --tab-active-bg: rgba(var(--acc-rgb), 0.14);
+  --tab-active-text: var(--accent);
+  --tab-active-border: var(--accent);
+  --tab-glow: 0 0 8px rgba(var(--acc-rgb), 0.7);
+
+  /* Headings and labels */
+  --h1-color: var(--accent);
+  --h1-size: 18px;
+  --h1-spacing: 4px;
+  --h1-case: uppercase;
+  --h1-glow: 0 0 10px rgba(var(--acc-rgb), 0.7);
+  --label-case: uppercase;
+  --label-spacing: 1px;
+  --label-size: 12px;
+
+  /* Alerts */
+  --danger: #ffd166;
+  --del: #ffb3b3;
+}

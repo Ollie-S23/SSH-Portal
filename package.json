@@ -14,6 +14,7 @@
       "functions/**/*",
       "style/**/*",
       "index.html",
+      "config.yaml",
       "package.json"
     ],
     "icon": "style/icons/SSH_Portal_Icon_Sqaure.png"

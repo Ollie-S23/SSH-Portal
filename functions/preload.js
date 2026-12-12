@@ -5,7 +5,13 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('portal', {
   getState: () => ipcRenderer.invoke('get-state'),
-  setTheme: (theme) => ipcRenderer.invoke('set-theme', theme),
+  getConfig: () => ipcRenderer.invoke('get-config'),
+  setTheme: (colors) => ipcRenderer.invoke('set-theme', colors),
+  listThemes: () => ipcRenderer.invoke('list-themes'),
+  importThemes: () => ipcRenderer.invoke('import-themes'),
+  exportTheme: (id) => ipcRenderer.invoke('export-theme', id),
+  exportTemplate: () => ipcRenderer.invoke('export-template'),
+  deleteTheme: (id) => ipcRenderer.invoke('delete-theme', id),
   connect: (details) => ipcRenderer.invoke('connect', details),
   pickKey: () => ipcRenderer.invoke('pick-key'),
   deleteConnection: (id) => ipcRenderer.invoke('delete-connection', id),

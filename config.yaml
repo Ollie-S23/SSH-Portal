@@ -1,0 +1,111 @@
+# ============================================================================
+#  SSH Portal: feature settings
+# ============================================================================
+#  HOW TO USE
+#    - Change a value:  true = allowed, false = turned off.
+#    - Or put a # at the start of a line (commenting it out), or delete the
+#      line. A missing line uses the default, which is the value shown here,
+#      so every feature is allowed unless you say false.
+#    - Keep the indentation (two spaces). Sections (connection, saved, tabs,
+#      themes) must stay at the left edge.
+#    - Save the file, then close and reopen the app. Changes apply on start.
+#    - If a line is wrong (a typo, or a word other than true/false), the app
+#      ignores that line, uses its default, and shows a warning at the start.
+#
+#  WHERE THE APP LOOKS FOR THIS FILE (first one found wins)
+#    1. Next to SSH Portal.exe (the portable build), so you can edit it
+#       without rebuilding.
+#    2. The project folder when running with "npm start", or the copy built
+#       into the .exe by "npm run dist".
+#    If neither is found, every feature is on and a warning is shown.
+#
+#  Turning a feature off hides it in the app AND blocks it in the program,
+#  so it can't be used by another route.
+# ============================================================================
+
+
+# ----------------------------------------------------------------------------
+#  CONNECTION: how you sign in and which web pages open
+# ----------------------------------------------------------------------------
+connection:
+  # Allow signing in with a password.
+  password_login: true
+
+  # Allow signing in with a private key file (and its passphrase).
+  # Tip: set password_login to false and this to true to allow keys only.
+  # At least one of the two sign-in methods should stay true.
+  key_file_login: true
+
+  # Show the "Auto-detect web pages" tick box. When ticked, the app asks the
+  # server which ports serve web pages and adds a tab for each.
+  auto_detect: true
+
+  # The most tabs auto-detect may add (1 to 12).
+  auto_detect_max_pages: 12
+
+  # Allow typing your own list of web pages (name, http/https, port, path)
+  # and the "+ Add preset" menu. Set false for auto-detect only.
+  custom_pages: true
+
+  # Allow the "SSH tunnel" option, which reaches pages the server only serves
+  # on its own localhost. If false, pages open directly at the server's
+  # address and port, and auto-detect skips pages that only listen on the
+  # server's localhost (they can't be reached without a tunnel).
+  ssh_tunnels: true
+
+  # Accept self-signed https certificates (Cockpit, Proxmox, Portainer and
+  # similar) for the https pages you list or auto-detect on the connected
+  # server. Other certificate errors are always refused. If false, those
+  # pages show a certificate error instead of loading.
+  accept_self_signed_certs: true
+
+
+# ----------------------------------------------------------------------------
+#  SAVED: the lists on the left of the connect screen
+#  (Passwords and passphrases are never stored, whatever you choose here.)
+# ----------------------------------------------------------------------------
+saved:
+  # Show the Saved list and the "Keep in the Saved list" tick box.
+  saved_list: true
+
+  # Remember recent connections and show the Recent list.
+  # If false, nothing new is added to Recent (the server's identity check
+  # still works; that isn't a connection list).
+  recent_list: true
+
+  # How many recent connections to keep (a whole number, 1 to 50).
+  recent_max: 15
+
+
+# ----------------------------------------------------------------------------
+#  TABS: the bar shown after connecting
+# ----------------------------------------------------------------------------
+tabs:
+  # Show the Reload button (reloads the current tab).
+  reload_button: true
+
+  # Show the Disconnect button. If false you can only leave a connection by
+  # closing the app (or when the connection drops).
+  disconnect_button: true
+
+
+# ----------------------------------------------------------------------------
+#  THEMES: the theme box at the bottom left
+#  (Theme files are in style/themes. See Theme_TEMPLATE.css to make your own.)
+# ----------------------------------------------------------------------------
+themes:
+  # Show the theme drop-down. If false, the app always uses the default
+  # theme (and the four buttons below are hidden too).
+  theme_picker: true
+
+  # Allow Import... (adds a Theme_<Name>.css file).
+  import: true
+
+  # Allow Export... (saves the selected theme as a file).
+  export: true
+
+  # Allow Template... (saves Theme_TEMPLATE.css).
+  template: true
+
+  # Allow Delete (removes an imported theme; built-in ones can't be deleted).
+  delete: true

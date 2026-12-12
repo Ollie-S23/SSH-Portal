@@ -1,0 +1,145 @@
+/* =============================================================================
+   SSH Portal theme template
+   =============================================================================
+
+   FILE NAME FORMAT (required)
+
+       Theme_<Name>.css
+
+     - <Name> uses letters, numbers and hyphens only. No spaces or underscores.
+       1 to 24 characters.
+     - Examples:  Theme_Ocean.css   Theme_Solar-Dark.css   Theme_Night2.css
+     - The name must be unique. Names are not case sensitive, so Theme_Ocean.css and
+       Theme_OCEAN.css count as the same name, and so do the built-in names (Blue, Red,
+       Green, White, Black). "TEMPLATE" is reserved.
+
+   HOW TO MAKE YOUR OWN THEME
+
+     1. Save a copy of this file and rename it to Theme_<Name>.css
+     2. In the rule below, the selector says  :root[data-theme="..."]  with the word template
+        inside the quotes. Change that word to your name in lowercase. It must match the file
+        name:  Theme_Ocean.css  ->  the word becomes ocean
+     3. Change --theme-name to the name you want in the Theme dropdown.
+     4. Change the colours and values you like. The comment above each setting says what it does.
+     5. In SSH Portal, choose  Theme > Import...  and pick your file.
+        If something is wrong, the app tells you what to fix. Nothing is added until it passes.
+
+   RULES
+
+     - Keep exactly ONE rule, the one below. Do not add other rules, @import, url() or HTML.
+     - Keep every setting. Missing or unknown settings make the import fail.
+     - Imported themes are copied into the app. To remove one, select it and choose Delete.
+       If the selected theme is ever removed, the app goes back to the default theme.
+   ============================================================================= */
+
+:root[data-theme="template"] {
+  /* Basics */
+  /* Name shown in the Theme dropdown. Keep the double quotes. Up to 40 letters, numbers, spaces and ( ) _ . , & ' - */
+  --theme-name: "My Theme";
+  /* dark or light. Makes scrollbars and form controls match. */
+  color-scheme: dark;
+  /* Main accent colour as three numbers "red, green, blue" (0-255). Used for glows and tints. */
+  --acc-rgb: 0, 229, 255;
+  /* Main accent colour (title, links, highlights). Any CSS colour. rgb(var(--acc-rgb)) reuses the line above. */
+  --accent: rgb(var(--acc-rgb));
+  /* Window background colour. */
+  --bg: #020b14;
+  /* Colour of the faint grid lines on the background. Use "transparent" for none. */
+  --grid: rgba(var(--acc-rgb), 0.05);
+  /* Distance between grid lines, e.g. 40px. Only matters if --grid is visible. */
+  --grid-size: 40px;
+  /* Main text colour. */
+  --text: #cfeffc;
+  /* Softer text colour for labels and hints. */
+  --muted: #7fd9ee;
+  /* Font list for the whole app. */
+  --font: "Segoe UI", system-ui, sans-serif;
+  /* Corner rounding of inputs and buttons (0 = square corners). */
+  --radius: 6px;
+  /* Corner rounding of the big form panel and group boxes. */
+  --radius-lg: 12px;
+
+  /* Panels, sidebar and top bar */
+  /* Fill of the main connect form panel. "transparent" for none. */
+  --panel: rgba(var(--acc-rgb), 0.06);
+  /* Border colour of the form panel. */
+  --panel-border: var(--accent);
+  /* Glow or shadow around the form panel. "none" for no effect. */
+  --panel-shadow: 0 0 24px rgba(var(--acc-rgb), 0.25), inset 0 0 18px rgba(var(--acc-rgb), 0.08);
+  /* Left sidebar background. */
+  --sidebar-bg: rgba(3, 22, 36, 0.85);
+  /* Line between the sidebar and the form. */
+  --sidebar-border: rgba(var(--acc-rgb), 0.4);
+  /* Top bar background (shown while connected). */
+  --bar-bg: #031624;
+  /* Line under the top bar. */
+  --bar-border: var(--accent);
+  /* Glow or shadow under the top bar. "none" for none. */
+  --bar-shadow: 0 0 14px rgba(var(--acc-rgb), 0.3);
+  /* Border of the "Web pages" group box. */
+  --fieldset-border: rgba(var(--acc-rgb), 0.35);
+  /* Background of the Saved and Recent lists. */
+  --list-bg: transparent;
+  /* Border of the Saved and Recent lists. "transparent" for none. */
+  --list-border: transparent;
+
+  /* Inputs */
+  /* Background of text boxes and dropdowns. */
+  --input-bg: rgba(0, 0, 0, 0.35);
+  /* Border of text boxes and dropdowns. */
+  --input-border: rgba(var(--acc-rgb), 0.4);
+  /* Border colour of a box you have clicked into. */
+  --focus-border: var(--accent);
+  /* Glow around a box you have clicked into. */
+  --focus-shadow: 0 0 8px rgba(var(--acc-rgb), 0.5);
+  /* Background of dropdown menu items. Use a solid colour. */
+  --option-bg: #031624;
+
+  /* Buttons */
+  /* Button background. */
+  --btn-bg: rgba(var(--acc-rgb), 0.08);
+  /* Button background while the mouse is over it. */
+  --btn-hover: rgba(var(--acc-rgb), 0.22);
+  /* Button text colour. */
+  --btn-text: var(--accent);
+  /* Button border colour. */
+  --btn-border: var(--accent);
+  /* Button border colour while the mouse is over it. */
+  --btn-hover-border: var(--accent);
+
+  /* Tabs */
+  /* Text colour of unselected tabs in the top bar. */
+  --tab-text: #8fdcf0;
+  /* Background of the selected tab. */
+  --tab-active-bg: rgba(var(--acc-rgb), 0.14);
+  /* Text colour of the selected tab. */
+  --tab-active-text: var(--accent);
+  /* Border of the selected tab. */
+  --tab-active-border: var(--accent);
+  /* Text glow on the selected tab. "none" for none. */
+  --tab-glow: 0 0 8px rgba(var(--acc-rgb), 0.7);
+
+  /* Headings and labels */
+  /* Colour of the "SSH Portal" title. */
+  --h1-color: var(--accent);
+  /* Size of the title. */
+  --h1-size: 18px;
+  /* Space between the title letters. */
+  --h1-spacing: 4px;
+  /* uppercase or none, for the title. */
+  --h1-case: uppercase;
+  /* Glow on the title text. "none" for none. */
+  --h1-glow: 0 0 10px rgba(var(--acc-rgb), 0.7);
+  /* uppercase or none, for field labels and headings. */
+  --label-case: uppercase;
+  /* Space between label letters. */
+  --label-spacing: 1px;
+  /* Size of field labels. */
+  --label-size: 12px;
+
+  /* Alerts */
+  /* Colour of error messages such as "Failed: ...". */
+  --danger: #ff6b6b;
+  /* Colour of the small delete (x) buttons in the lists. */
+  --del: #ff8a8a;
+}

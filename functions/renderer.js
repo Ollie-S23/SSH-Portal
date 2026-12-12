@@ -1,8 +1,11 @@
 // renderer.js: the code behind the app screen (index.html).
-// Handles the connect form, Saved/Recent lists, web page rows, theme dropdown and tab bar.
+// Handles the connect form, Saved/Recent lists, web page rows, theme dropdown and manager, and tab bar.
 // It talks to main.js through window.portal (see preload.js).
 
 const $ = (id) => document.getElementById(id);
+
+// Feature switches from config.yaml (filled in at start; every feature on until then).
+let features = null;
 
 const PRESETS = [
   { name: 'Cockpit', scheme: 'https', port: 9090, path: '/' },
@@ -65,6 +68,7 @@ function addPageRow(page = {}) {
   const tunnel = Object.assign(document.createElement('input'), { type: 'checkbox', checked: Boolean(page.tunnel) });
   tunnel.dataset.f = 'tunnel';
   tunnelLabel.append(tunnel, ' SSH tunnel');
+  tunnelLabel.hidden = !features.connection.ssh_tunnels;
 
   const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: '×', title: 'Remove' });
   remove.addEventListener('click', () => row.remove());
@@ -82,7 +86,7 @@ function collectPages() {
       scheme: get('scheme').value,
       port: get('port').value,
       path: get('path').value,
-      tunnel: get('tunnel').checked,
+      tunnel: get('tunnel').checked && features.connection.ssh_tunnels,
     };
     if (page.name.trim() || page.port) pages.push(page); // ignore fully empty rows
   }
@@ -108,6 +112,7 @@ function fillForm(c = {}) {
   $('port').value = c.port || 22;
   $('username').value = c.username || '';
   $('auth-type').value = c.authType || 'password';
+  if (!$('auth-type').value) $('auth-type').selectedIndex = 0; // that sign-in method is turned off
   $('key-path').value = c.keyPath || '';
   $('password').value = '';
   $('passphrase').value = '';
@@ -153,6 +158,30 @@ function renderLists() {
   $('recent-list').replaceChildren(...recent.map(listItem));
 }
 
+// Hide whatever config.yaml turns off. (main.js refuses these actions as well.)
+function applyConfig() {
+  const { connection, saved, tabs: tabCfg, themes: themeCfg } = features;
+  if (!connection.password_login) $('auth-type').querySelector('option[value="password"]').remove();
+  if (!connection.key_file_login) $('auth-type').querySelector('option[value="key"]').remove();
+  $('auth-type-label').hidden = $('auth-type').options.length < 2;
+  $('auto-detect-label').hidden = !connection.auto_detect;
+  $('page-tools').hidden = !connection.custom_pages;
+  $('pages').hidden = !connection.custom_pages;
+  $('tunnel-hint').hidden = !connection.custom_pages || !connection.ssh_tunnels;
+  $('pages-box').hidden = !connection.custom_pages && !connection.auto_detect;
+  $('saved-section').hidden = !saved.saved_list;
+  $('save-label').hidden = !saved.saved_list;
+  $('recent-section').hidden = !saved.recent_list;
+  $('reload-btn').hidden = !tabCfg.reload_button;
+  $('disconnect-btn').hidden = !tabCfg.disconnect_button;
+  $('theme-box').hidden = !themeCfg.theme_picker;
+  $('theme-import').hidden = !themeCfg.import;
+  $('theme-export').hidden = !themeCfg.export;
+  $('theme-template').hidden = !themeCfg.template;
+  $('theme-delete').hidden = !themeCfg.delete;
+  $('theme-actions').hidden = !(themeCfg.import || themeCfg.export || themeCfg.template || themeCfg.delete);
+}
+
 // ---- Connected view ------------------------------------------------------
 
 function renderTabs(activeId) {
@@ -191,18 +220,120 @@ function showConnectScreen(message = '', kind = '') {
 
 // ---- Events --------------------------------------------------------------
 
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  $('theme').value = theme;
+// ---- Themes --------------------------------------------------------------
+// Built-in themes are loaded by style/style.css. Imported themes arrive from main.js as CSS text.
+
+let themes = []; // [{id, name, builtin, css?}]
+const DEFAULT_THEME = document.documentElement.dataset.defaultTheme || 'black'; // set by theme-init.js
+
+function themeMessage(lines, isError = false) {
+  const el = $('theme-msg');
+  el.textContent = Array.isArray(lines) ? lines.join('\n') : lines;
+  el.className = isError ? 'error' : '';
+}
+
+// Constructable stylesheets are not blocked by the page's Content-Security-Policy.
+function adoptImportedThemes() {
+  document.adoptedStyleSheets = themes
+    .filter((t) => !t.builtin)
+    .map((t) => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(t.css);
+      return sheet;
+    });
+}
+
+function renderThemeOptions() {
+  const select = $('theme');
+  select.replaceChildren();
+  for (const [label, list] of [
+    ['Built-in', themes.filter((t) => t.builtin)],
+    ['Imported', themes.filter((t) => !t.builtin)],
+  ]) {
+    if (!list.length) continue;
+    const group = document.createElement('optgroup');
+    group.label = label;
+    for (const t of list) group.appendChild(new Option(t.name, t.id));
+    select.appendChild(group);
+  }
+}
+
+// The four colours main.js needs for the window background and page-load error screens,
+// read from whichever theme is active so they always match.
+function currentPalette() {
+  const probe = document.createElement('div');
+  document.body.appendChild(probe);
+  const read = (name) => {
+    probe.style.color = `var(--${name})`;
+    return getComputedStyle(probe).color;
+  };
+  const palette = { bg: read('bg'), text: read('text'), accent: read('accent'), danger: read('danger') };
+  probe.remove();
+  return palette;
+}
+
+function applyTheme(id) {
+  if (!themes.some((t) => t.id === id)) id = DEFAULT_THEME;
+  document.documentElement.dataset.theme = id;
+  $('theme').value = id;
+  $('theme-delete').disabled = themes.find((t) => t.id === id)?.builtin !== false; // only imported themes
   try {
-    localStorage.setItem('theme', theme);
+    localStorage.setItem('theme', id);
   } catch {
     /* not critical */
   }
-  window.portal.setTheme(theme); // lets the main process match error pages and window colour
+  window.portal.setTheme(currentPalette());
 }
 
-$('theme').addEventListener('change', () => applyTheme($('theme').value));
+// Reload the theme list, then make sure the chosen theme still exists.
+// If it has been removed (even by deleting its file by hand) the default theme is used.
+async function refreshThemes(preferId) {
+  const result = await window.portal.listThemes();
+  themes = result.themes;
+  adoptImportedThemes();
+  renderThemeOptions();
+  // With the theme picker turned off in config.yaml, the default theme is always used.
+  const picker = features.themes.theme_picker;
+  const wanted = picker ? preferId || document.documentElement.dataset.theme : DEFAULT_THEME;
+  const exists = themes.some((t) => t.id === wanted);
+  applyTheme(exists ? wanted : DEFAULT_THEME);
+  const notes = [];
+  if (!exists && picker) notes.push(`The theme "${wanted}" is no longer available, so the app went back to the default theme.`);
+  for (const p of result.problems) notes.push(`Skipped ${p.fileName}: ${p.errors[0]}`);
+  if (notes.length) themeMessage(notes, true);
+}
+
+$('theme').addEventListener('change', () => {
+  themeMessage('');
+  applyTheme($('theme').value);
+});
+
+$('theme-import').addEventListener('click', async () => {
+  const result = await window.portal.importThemes();
+  if (result.canceled) return;
+  const lines = result.imported.map((t) => `Imported "${t.name}".`);
+  for (const f of result.errors) lines.push(`${f.fileName} was not added:`, ...f.errors.map((e) => `  - ${e}`));
+  await refreshThemes(result.imported[0]?.id); // switch to the first imported theme so you can see it
+  themeMessage(lines, result.errors.length > 0);
+});
+
+async function saveThemeFile(request) {
+  const result = await request;
+  if (result.path) themeMessage(`Saved to ${result.path}`);
+  else if (result.error) themeMessage(result.error, true);
+}
+$('theme-export').addEventListener('click', () => saveThemeFile(window.portal.exportTheme($('theme').value)));
+$('theme-template').addEventListener('click', () => saveThemeFile(window.portal.exportTemplate()));
+
+$('theme-delete').addEventListener('click', async () => {
+  const id = $('theme').value;
+  const name = themes.find((t) => t.id === id)?.name ?? id;
+  const result = await window.portal.deleteTheme(id);
+  if (result.canceled) return;
+  if (result.error) return themeMessage(result.error, true);
+  await refreshThemes(DEFAULT_THEME);
+  themeMessage(`Removed "${name}". Switched back to the default theme.`);
+});
 $('auth-type').addEventListener('change', updateAuthFields);
 $('new-btn').addEventListener('click', () => fillForm());
 $('add-page').addEventListener('click', () => addPageRow());
@@ -264,11 +395,15 @@ window.portal.onLost((message) => showConnectScreen(`Failed: ${message}`, 'error
 // ---- Start ---------------------------------------------------------------
 
 (async () => {
-  applyTheme(document.documentElement.dataset.theme); // set by theme-init.js
+  const config = await window.portal.getConfig();
+  features = config.features;
+  applyConfig();
+  await refreshThemes();
   $('preset').add(new Option('+ Add preset…', ''));
   PRESETS.forEach((p, i) => $('preset').add(new Option(`${p.name} (${p.scheme} ${p.port})`, String(i))));
   connections = (await window.portal.getState()).connections;
   renderLists();
   const last = [...connections].sort((a, b) => b.lastUsed - a.lastUsed)[0];
   fillForm(last);
+  if (config.warnings.length) setStatus(config.warnings.join('\n'), 'error');
 })();

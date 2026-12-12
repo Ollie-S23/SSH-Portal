@@ -11,20 +11,27 @@
   <main id="connect-screen">
     <aside id="sidebar">
       <button id="new-btn" type="button">+ New connection</button>
-      <h2>Saved</h2>
-      <ul id="saved-list"></ul>
-      <h2>Recent <button id="clear-recents" class="link" type="button">Clear</button></h2>
-      <ul id="recent-list"></ul>
+      <div id="saved-section">
+        <h2>Saved</h2>
+        <ul id="saved-list"></ul>
+      </div>
+      <div id="recent-section">
+        <h2>Recent <button id="clear-recents" class="link" type="button">Clear</button></h2>
+        <ul id="recent-list"></ul>
+      </div>
       <div id="theme-box">
         <label>Theme
           <select id="theme">
-            <option value="blue">Futuristic (Blue)</option>
-            <option value="red">Futuristic (Red)</option>
-            <option value="green">Futuristic (Green)</option>
-            <option value="white">Basic (White)</option>
             <option value="black">Basic (Black)</option>
           </select>
         </label>
+        <div id="theme-actions">
+          <button id="theme-import" type="button" title="Add a theme file (Theme_Name.css)">Import…</button>
+          <button id="theme-export" type="button" title="Save the selected theme as a file">Export…</button>
+          <button id="theme-template" type="button" title="Save a documented template to make your own theme">Template…</button>
+          <button id="theme-delete" type="button" title="Remove the selected imported theme" disabled>Delete</button>
+        </div>
+        <p id="theme-msg" role="status"></p>
       </div>
     </aside>
 
@@ -49,7 +56,7 @@
           <input id="username" required spellcheck="false">
         </label>
 
-        <label>Sign in with
+        <label id="auth-type-label">Sign in with
           <select id="auth-type">
             <option value="password">Password</option>
             <option value="key">Private key file</option>
@@ -76,18 +83,18 @@
 
         <fieldset id="pages-box">
           <legend>Web pages to open after connecting</legend>
-          <label class="check"><input id="auto-detect" type="checkbox">
+          <label id="auto-detect-label" class="check"><input id="auto-detect" type="checkbox">
             Auto-detect web pages on the server (adds a tab for every port that answers HTTP)</label>
           <div id="pages"></div>
-          <div class="row">
+          <div id="page-tools" class="row">
             <button id="add-page" type="button">+ Add page</button>
             <select id="preset"></select>
           </div>
-          <p class="hint">"SSH tunnel" reaches pages the server only serves on its own localhost.
+          <p id="tunnel-hint" class="hint">"SSH tunnel" reaches pages the server only serves on its own localhost.
             Without it, the page is opened directly at the address and port.</p>
         </fieldset>
 
-        <label class="check"><input id="save" type="checkbox"> Keep in the Saved list</label>
+        <label id="save-label" class="check"><input id="save" type="checkbox"> Keep in the Saved list</label>
 
         <button id="connect-btn" type="submit">Connect</button>
         <p id="status" role="status"></p>

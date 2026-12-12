@@ -1,13 +1,16 @@
-// theme-init.js: applies the saved theme (blue, red, green, white or black) as the page loads.
+// theme-init.js: applies the saved theme as the page loads.
 // Runs before the page is drawn, so there is no flash of the wrong colours.
+// Imported themes are not known yet at this point, so any well-formed theme id is accepted here.
+// renderer.js then checks the theme still exists and falls back to the default if it does not.
 (() => {
-  const THEMES = ['blue', 'red', 'green', 'white', 'black'];
-  let theme = 'blue';
+  const DEFAULT_THEME = 'black'; /* default theme: the file for this theme carries the ":root," fallback */
+  let theme = DEFAULT_THEME;
   try {
     const saved = localStorage.getItem('theme');
-    if (THEMES.includes(saved)) theme = saved;
+    if (typeof saved === 'string' && /^[a-z0-9-]{1,24}$/.test(saved)) theme = saved;
   } catch {
     /* storage unavailable: use the default */
   }
+  document.documentElement.dataset.defaultTheme = DEFAULT_THEME;
   document.documentElement.dataset.theme = theme;
 })();

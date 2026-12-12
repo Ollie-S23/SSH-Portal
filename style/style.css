@@ -1,199 +1,20 @@
 /* ------------------------------------------------------------------
-   Themes. Everything below uses these variables, so adding a theme
-   only means adding another :root[data-theme="..."] block.
-   Default (no attribute) is Futuristic (Blue).
+   style.css: the main stylesheet. It sets up the whole app.
+
+   1. Loads every built-in theme from style/themes/ (one file per theme).
+      Imported themes are added by the app at run time (see functions/themes.js).
+   2. Everything below is the shared layout. It only uses the theme variables
+      (--bg, --accent, --btn-bg ...), so a theme file only has to set those.
+
+   Adding a built-in theme: put Theme_<Name>.css in style/themes/ and add an
+   @import line below. (Imports must stay at the very top of this file.)
    ------------------------------------------------------------------ */
 
-:root,
-:root[data-theme="blue"] {
-  color-scheme: dark;
-  --acc-rgb: 0, 229, 255;
-  --accent: rgb(var(--acc-rgb));
-  --bg: #020b14;
-  --grid: rgba(var(--acc-rgb), 0.05);
-  --grid-size: 40px;
-  --text: #cfeffc;
-  --muted: #7fd9ee;
-  --font: "Segoe UI", system-ui, sans-serif;
-  --radius: 6px;
-  --radius-lg: 12px;
-
-  --panel: rgba(var(--acc-rgb), 0.06);
-  --panel-border: var(--accent);
-  --panel-shadow: 0 0 24px rgba(var(--acc-rgb), 0.25), inset 0 0 18px rgba(var(--acc-rgb), 0.08);
-  --sidebar-bg: rgba(3, 22, 36, 0.85);
-  --sidebar-border: rgba(var(--acc-rgb), 0.4);
-  --bar-bg: #031624;
-  --bar-border: var(--accent);
-  --bar-shadow: 0 0 14px rgba(var(--acc-rgb), 0.3);
-  --fieldset-border: rgba(var(--acc-rgb), 0.35);
-  --list-bg: transparent;
-  --list-border: transparent;
-
-  --input-bg: rgba(0, 0, 0, 0.35);
-  --input-border: rgba(var(--acc-rgb), 0.4);
-  --focus-border: var(--accent);
-  --focus-shadow: 0 0 8px rgba(var(--acc-rgb), 0.5);
-  --option-bg: #031624;
-
-  --btn-bg: rgba(var(--acc-rgb), 0.08);
-  --btn-hover: rgba(var(--acc-rgb), 0.22);
-  --btn-text: var(--accent);
-  --btn-border: var(--accent);
-  --btn-hover-border: var(--accent);
-
-  --tab-text: #8fdcf0;
-  --tab-active-bg: rgba(var(--acc-rgb), 0.14);
-  --tab-active-text: var(--accent);
-  --tab-active-border: var(--accent);
-  --tab-glow: 0 0 8px rgba(var(--acc-rgb), 0.7);
-
-  --h1-color: var(--accent);
-  --h1-size: 18px;
-  --h1-spacing: 4px;
-  --h1-case: uppercase;
-  --h1-glow: 0 0 10px rgba(var(--acc-rgb), 0.7);
-  --label-case: uppercase;
-  --label-spacing: 1px;
-  --label-size: 12px;
-
-  --danger: #ff6b6b;
-  --del: #ff8a8a;
-}
-
-:root[data-theme="red"] {
-  --acc-rgb: 255, 77, 77;
-  --bg: #0f0305;
-  --text: #ffe3e3;
-  --muted: #ff9a9a;
-  --sidebar-bg: rgba(30, 6, 9, 0.85);
-  --bar-bg: #1c0609;
-  --option-bg: #1c0609;
-  --tab-text: #ffa8a8;
-  --danger: #ffd166;
-  --del: #ffb3b3;
-}
-
-:root[data-theme="green"] {
-  --acc-rgb: 57, 255, 136;
-  --bg: #010f07;
-  --text: #d8ffe8;
-  --muted: #7dffb0;
-  --sidebar-bg: rgba(2, 26, 14, 0.85);
-  --bar-bg: #03170c;
-  --option-bg: #03170c;
-  --tab-text: #8affbd;
-}
-
-/* Basic (White): modelled on the classic PuTTY dialog. */
-:root[data-theme="white"] {
-  color-scheme: light;
-  --acc-rgb: 0, 120, 215;
-  --accent: #0078d7;
-  --bg: #f0f0f0;
-  --grid: transparent;
-  --text: #000;
-  --muted: #222;
-  --radius: 2px;
-  --radius-lg: 0;
-
-  --panel: transparent;
-  --panel-border: #a0a0a0;
-  --panel-shadow: none;
-  --sidebar-bg: #f0f0f0;
-  --sidebar-border: #a0a0a0;
-  --bar-bg: #f0f0f0;
-  --bar-border: #a0a0a0;
-  --bar-shadow: none;
-  --fieldset-border: #a0a0a0;
-  --list-bg: #fff;
-  --list-border: #7a7a7a;
-
-  --input-bg: #fff;
-  --input-border: #7a7a7a;
-  --focus-border: #0078d7;
-  --focus-shadow: 0 0 0 1px #0078d7;
-  --option-bg: #fff;
-
-  --btn-bg: #e1e1e1;
-  --btn-hover: #e5f1fb;
-  --btn-text: #000;
-  --btn-border: #adadad;
-  --btn-hover-border: #0078d7;
-
-  --tab-text: #000;
-  --tab-active-bg: #fff;
-  --tab-active-text: #000;
-  --tab-active-border: #7a7a7a;
-  --tab-glow: none;
-
-  --h1-color: #000;
-  --h1-size: 16px;
-  --h1-spacing: 0;
-  --h1-case: none;
-  --h1-glow: none;
-  --label-case: none;
-  --label-spacing: 0;
-  --label-size: 13px;
-
-  --danger: #c00000;
-  --del: #c00000;
-}
-
-/* Basic (Black): the same plain layout, dark. */
-:root[data-theme="black"] {
-  color-scheme: dark;
-  --acc-rgb: 79, 163, 255;
-  --accent: #4fa3ff;
-  --bg: #1e1e1e;
-  --grid: transparent;
-  --text: #e6e6e6;
-  --muted: #b8b8b8;
-  --radius: 2px;
-  --radius-lg: 0;
-
-  --panel: transparent;
-  --panel-border: #555;
-  --panel-shadow: none;
-  --sidebar-bg: #252526;
-  --sidebar-border: #555;
-  --bar-bg: #252526;
-  --bar-border: #555;
-  --bar-shadow: none;
-  --fieldset-border: #555;
-  --list-bg: #1b1b1b;
-  --list-border: #6a6a6a;
-
-  --input-bg: #2d2d2d;
-  --input-border: #6a6a6a;
-  --focus-border: #4fa3ff;
-  --focus-shadow: 0 0 0 1px #4fa3ff;
-  --option-bg: #2d2d2d;
-
-  --btn-bg: #3a3a3a;
-  --btn-hover: #4a4a4a;
-  --btn-text: #e6e6e6;
-  --btn-border: #6a6a6a;
-  --btn-hover-border: #4fa3ff;
-
-  --tab-text: #e6e6e6;
-  --tab-active-bg: #1e1e1e;
-  --tab-active-text: #fff;
-  --tab-active-border: #8a8a8a;
-  --tab-glow: none;
-
-  --h1-color: #e6e6e6;
-  --h1-size: 16px;
-  --h1-spacing: 0;
-  --h1-case: none;
-  --h1-glow: none;
-  --label-case: none;
-  --label-spacing: 0;
-  --label-size: 13px;
-
-  --danger: #ff7b7b;
-  --del: #ff7b7b;
-}
+@import url("themes/Theme_Blue.css");
+@import url("themes/Theme_Red.css");
+@import url("themes/Theme_Green.css");
+@import url("themes/Theme_White.css");
+@import url("themes/Theme_Black.css");
 
 /* ---- Base ---- */
 
@@ -382,7 +203,7 @@ legend {
 .hint { margin: 0; font-size: 12px; color: var(--muted); opacity: 0.8; }
 
 #connect-btn { margin-top: 4px; letter-spacing: var(--label-spacing); text-transform: var(--label-case); }
-#status { min-height: 18px; margin: 0; font-size: 13px; text-align: center; color: var(--muted); }
+#status { white-space: pre-wrap; min-height: 18px; margin: 0; font-size: 13px; text-align: center; color: var(--muted); }
 #status.error { color: var(--danger); }
 
 /* ---- Connected bar ---- */
@@ -412,3 +233,24 @@ legend {
 #host-label { font-size: 12px; color: var(--muted); margin-right: 6px; white-space: nowrap; }
 
 #empty-note { text-align: center; margin-top: 18vh; color: var(--muted); line-height: 1.6; }
+
+/* ---- Theme manager (sidebar) ---- */
+
+#theme-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+#theme-actions button { padding: 5px 6px; font-size: 12px; }
+
+#theme-msg {
+  margin: 8px 0 0;
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+#theme-msg.error { color: var(--danger); }
