@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+  <title>SSH Portal</title>
+  <link rel="stylesheet" href="style/style.css">
+  <script src="functions/theme-init.js"></script>
+</head>
+<body>
+  <main id="connect-screen">
+    <aside id="sidebar">
+      <button id="new-btn" type="button">+ New connection</button>
+      <h2>Saved</h2>
+      <ul id="saved-list"></ul>
+      <h2>Recent <button id="clear-recents" class="link" type="button">Clear</button></h2>
+      <ul id="recent-list"></ul>
+      <div id="theme-box">
+        <label>Theme
+          <select id="theme">
+            <option value="blue">Futuristic (Blue)</option>
+            <option value="red">Futuristic (Red)</option>
+            <option value="green">Futuristic (Green)</option>
+            <option value="white">Basic (White)</option>
+            <option value="black">Basic (Black)</option>
+          </select>
+        </label>
+      </div>
+    </aside>
+
+    <section id="form-wrap">
+      <form id="connect-form" autocomplete="off">
+        <h1>SSH Portal</h1>
+
+        <label>Label (optional)
+          <input id="name" placeholder="Homelab" maxlength="40">
+        </label>
+
+        <div class="row">
+          <label class="grow">Address
+            <input id="host" required placeholder="192.168.0.10 or server.example.com" spellcheck="false">
+          </label>
+          <label class="port">Port
+            <input id="port" type="number" min="1" max="65535" value="22" required>
+          </label>
+        </div>
+
+        <label>Username
+          <input id="username" required spellcheck="false">
+        </label>
+
+        <label>Sign in with
+          <select id="auth-type">
+            <option value="password">Password</option>
+            <option value="key">Private key file</option>
+          </select>
+        </label>
+
+        <div id="auth-password">
+          <label>Password
+            <input id="password" type="password">
+          </label>
+        </div>
+
+        <div id="auth-key" hidden>
+          <label>Key file
+            <div class="row">
+              <input id="key-path" class="grow" readonly placeholder="No file chosen">
+              <button id="browse-btn" type="button">Browse…</button>
+            </div>
+          </label>
+          <label>Key passphrase (if it has one)
+            <input id="passphrase" type="password">
+          </label>
+        </div>
+
+        <fieldset id="pages-box">
+          <legend>Web pages to open after connecting</legend>
+          <label class="check"><input id="auto-detect" type="checkbox">
+            Auto-detect web pages on the server (adds a tab for every port that answers HTTP)</label>
+          <div id="pages"></div>
+          <div class="row">
+            <button id="add-page" type="button">+ Add page</button>
+            <select id="preset"></select>
+          </div>
+          <p class="hint">"SSH tunnel" reaches pages the server only serves on its own localhost.
+            Without it, the page is opened directly at the address and port.</p>
+        </fieldset>
+
+        <label class="check"><input id="save" type="checkbox"> Keep in the Saved list</label>
+
+        <button id="connect-btn" type="submit">Connect</button>
+        <p id="status" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <header id="bar" hidden>
+    <nav id="tabs"></nav>
+    <span id="host-label"></span>
+    <button id="reload-btn" type="button">Reload</button>
+    <button id="disconnect-btn" type="button">Disconnect</button>
+  </header>
+  <p id="empty-note" hidden>Connected, but no web pages are set up for this connection.<br>
+    Disconnect and add one under "Web pages to open after connecting".</p>
+
+  <script src="functions/renderer.js"></script>
+</body>
+</html>

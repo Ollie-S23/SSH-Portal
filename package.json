@@ -1,0 +1,29 @@
+{
+  "name": "ssh-portal",
+  "version": "1.0.0",
+  "description": "Log in over SSH, then open the server's web pages inside the app.",
+  "main": "functions/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "local.ssh.portal",
+    "productName": "SSH Portal",
+    "files": [
+      "functions/**/*",
+      "style/**/*",
+      "index.html",
+      "package.json"
+    ],
+    "icon": "style/icons/SSH_Portal_Icon_Sqaure.png"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "ssh2": "^1.17.0"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -1,0 +1,28 @@
+# Dependencies (restore with: npm install)
+node_modules/
+
+# Build output (recreate with: npm run dist)
+dist/
+
+# Logs
+*.log
+
+# Secrets: never commit keys or environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.ppk
+*.key
+id_rsa*
+id_ed25519*
+id_ecdsa*
+
+# Python virtual environment
+.venv/
+
+# Editor and OS files
+.vscode/
+Thumbs.db
+Desktop.ini
+.DS_Store

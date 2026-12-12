@@ -1,0 +1,414 @@
+/* ------------------------------------------------------------------
+   Themes. Everything below uses these variables, so adding a theme
+   only means adding another :root[data-theme="..."] block.
+   Default (no attribute) is Futuristic (Blue).
+   ------------------------------------------------------------------ */
+
+:root,
+:root[data-theme="blue"] {
+  color-scheme: dark;
+  --acc-rgb: 0, 229, 255;
+  --accent: rgb(var(--acc-rgb));
+  --bg: #020b14;
+  --grid: rgba(var(--acc-rgb), 0.05);
+  --grid-size: 40px;
+  --text: #cfeffc;
+  --muted: #7fd9ee;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --radius: 6px;
+  --radius-lg: 12px;
+
+  --panel: rgba(var(--acc-rgb), 0.06);
+  --panel-border: var(--accent);
+  --panel-shadow: 0 0 24px rgba(var(--acc-rgb), 0.25), inset 0 0 18px rgba(var(--acc-rgb), 0.08);
+  --sidebar-bg: rgba(3, 22, 36, 0.85);
+  --sidebar-border: rgba(var(--acc-rgb), 0.4);
+  --bar-bg: #031624;
+  --bar-border: var(--accent);
+  --bar-shadow: 0 0 14px rgba(var(--acc-rgb), 0.3);
+  --fieldset-border: rgba(var(--acc-rgb), 0.35);
+  --list-bg: transparent;
+  --list-border: transparent;
+
+  --input-bg: rgba(0, 0, 0, 0.35);
+  --input-border: rgba(var(--acc-rgb), 0.4);
+  --focus-border: var(--accent);
+  --focus-shadow: 0 0 8px rgba(var(--acc-rgb), 0.5);
+  --option-bg: #031624;
+
+  --btn-bg: rgba(var(--acc-rgb), 0.08);
+  --btn-hover: rgba(var(--acc-rgb), 0.22);
+  --btn-text: var(--accent);
+  --btn-border: var(--accent);
+  --btn-hover-border: var(--accent);
+
+  --tab-text: #8fdcf0;
+  --tab-active-bg: rgba(var(--acc-rgb), 0.14);
+  --tab-active-text: var(--accent);
+  --tab-active-border: var(--accent);
+  --tab-glow: 0 0 8px rgba(var(--acc-rgb), 0.7);
+
+  --h1-color: var(--accent);
+  --h1-size: 18px;
+  --h1-spacing: 4px;
+  --h1-case: uppercase;
+  --h1-glow: 0 0 10px rgba(var(--acc-rgb), 0.7);
+  --label-case: uppercase;
+  --label-spacing: 1px;
+  --label-size: 12px;
+
+  --danger: #ff6b6b;
+  --del: #ff8a8a;
+}
+
+:root[data-theme="red"] {
+  --acc-rgb: 255, 77, 77;
+  --bg: #0f0305;
+  --text: #ffe3e3;
+  --muted: #ff9a9a;
+  --sidebar-bg: rgba(30, 6, 9, 0.85);
+  --bar-bg: #1c0609;
+  --option-bg: #1c0609;
+  --tab-text: #ffa8a8;
+  --danger: #ffd166;
+  --del: #ffb3b3;
+}
+
+:root[data-theme="green"] {
+  --acc-rgb: 57, 255, 136;
+  --bg: #010f07;
+  --text: #d8ffe8;
+  --muted: #7dffb0;
+  --sidebar-bg: rgba(2, 26, 14, 0.85);
+  --bar-bg: #03170c;
+  --option-bg: #03170c;
+  --tab-text: #8affbd;
+}
+
+/* Basic (White): modelled on the classic PuTTY dialog. */
+:root[data-theme="white"] {
+  color-scheme: light;
+  --acc-rgb: 0, 120, 215;
+  --accent: #0078d7;
+  --bg: #f0f0f0;
+  --grid: transparent;
+  --text: #000;
+  --muted: #222;
+  --radius: 2px;
+  --radius-lg: 0;
+
+  --panel: transparent;
+  --panel-border: #a0a0a0;
+  --panel-shadow: none;
+  --sidebar-bg: #f0f0f0;
+  --sidebar-border: #a0a0a0;
+  --bar-bg: #f0f0f0;
+  --bar-border: #a0a0a0;
+  --bar-shadow: none;
+  --fieldset-border: #a0a0a0;
+  --list-bg: #fff;
+  --list-border: #7a7a7a;
+
+  --input-bg: #fff;
+  --input-border: #7a7a7a;
+  --focus-border: #0078d7;
+  --focus-shadow: 0 0 0 1px #0078d7;
+  --option-bg: #fff;
+
+  --btn-bg: #e1e1e1;
+  --btn-hover: #e5f1fb;
+  --btn-text: #000;
+  --btn-border: #adadad;
+  --btn-hover-border: #0078d7;
+
+  --tab-text: #000;
+  --tab-active-bg: #fff;
+  --tab-active-text: #000;
+  --tab-active-border: #7a7a7a;
+  --tab-glow: none;
+
+  --h1-color: #000;
+  --h1-size: 16px;
+  --h1-spacing: 0;
+  --h1-case: none;
+  --h1-glow: none;
+  --label-case: none;
+  --label-spacing: 0;
+  --label-size: 13px;
+
+  --danger: #c00000;
+  --del: #c00000;
+}
+
+/* Basic (Black): the same plain layout, dark. */
+:root[data-theme="black"] {
+  color-scheme: dark;
+  --acc-rgb: 79, 163, 255;
+  --accent: #4fa3ff;
+  --bg: #1e1e1e;
+  --grid: transparent;
+  --text: #e6e6e6;
+  --muted: #b8b8b8;
+  --radius: 2px;
+  --radius-lg: 0;
+
+  --panel: transparent;
+  --panel-border: #555;
+  --panel-shadow: none;
+  --sidebar-bg: #252526;
+  --sidebar-border: #555;
+  --bar-bg: #252526;
+  --bar-border: #555;
+  --bar-shadow: none;
+  --fieldset-border: #555;
+  --list-bg: #1b1b1b;
+  --list-border: #6a6a6a;
+
+  --input-bg: #2d2d2d;
+  --input-border: #6a6a6a;
+  --focus-border: #4fa3ff;
+  --focus-shadow: 0 0 0 1px #4fa3ff;
+  --option-bg: #2d2d2d;
+
+  --btn-bg: #3a3a3a;
+  --btn-hover: #4a4a4a;
+  --btn-text: #e6e6e6;
+  --btn-border: #6a6a6a;
+  --btn-hover-border: #4fa3ff;
+
+  --tab-text: #e6e6e6;
+  --tab-active-bg: #1e1e1e;
+  --tab-active-text: #fff;
+  --tab-active-border: #8a8a8a;
+  --tab-glow: none;
+
+  --h1-color: #e6e6e6;
+  --h1-size: 16px;
+  --h1-spacing: 0;
+  --h1-case: none;
+  --h1-glow: none;
+  --label-case: none;
+  --label-spacing: 0;
+  --label-size: 13px;
+
+  --danger: #ff7b7b;
+  --del: #ff7b7b;
+}
+
+/* ---- Base ---- */
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  color: var(--text);
+  font-family: var(--font);
+}
+
+[hidden] { display: none !important; }
+
+/* ---- Connect screen ---- */
+
+#connect-screen {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 270px 1fr;
+}
+
+#sidebar {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 16px 12px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
+}
+
+#sidebar h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 18px 4px 6px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: var(--label-case);
+  color: var(--muted);
+}
+
+#sidebar ul {
+  list-style: none;
+  margin: 0;
+  padding: 2px;
+  min-height: 8px;
+  background: var(--list-bg);
+  border: 1px solid var(--list-border);
+}
+#sidebar li { display: flex; align-items: stretch; margin-bottom: 2px; }
+
+#new-btn { width: 100%; }
+
+#theme-box { margin-top: auto; padding-top: 20px; }
+
+.item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
+}
+.item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item small { color: var(--muted); font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+.del { border-color: transparent; padding: 0 8px; color: var(--del); background: transparent; }
+.link { border: none; background: none; padding: 0; font-size: 11px; color: var(--muted); text-decoration: underline; }
+
+#form-wrap { overflow-y: auto; padding: 24px; }
+
+#connect-form {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 26px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--panel-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  text-align: center;
+  font-size: var(--h1-size);
+  letter-spacing: var(--h1-spacing);
+  text-transform: var(--h1-case);
+  font-weight: 600;
+  color: var(--h1-color);
+  text-shadow: var(--h1-glow);
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: var(--label-size);
+  letter-spacing: var(--label-spacing);
+  text-transform: var(--label-case);
+  color: var(--muted);
+}
+
+label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+label.check.small { font-size: 12px; white-space: nowrap; }
+
+.row { display: flex; gap: 10px; align-items: flex-end; }
+.grow { flex: 1; min-width: 0; }
+.port { width: 100px; }
+
+input, select {
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  outline: none;
+}
+input[type="checkbox"] { padding: 0; accent-color: var(--accent); }
+select option { background: var(--option-bg); color: var(--text); }
+
+input:focus, select:focus {
+  border-color: var(--focus-border);
+  box-shadow: var(--focus-shadow);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  color: var(--btn-text);
+  background: var(--btn-bg);
+  border: 1px solid var(--btn-border);
+  border-radius: var(--radius);
+  padding: 8px 14px;
+}
+button:hover:not(:disabled) { background: var(--btn-hover); border-color: var(--btn-hover-border); }
+button:disabled { opacity: 0.5; cursor: default; }
+
+fieldset {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--fieldset-border);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+legend {
+  padding: 0 6px;
+  font-size: var(--label-size);
+  letter-spacing: var(--label-spacing);
+  text-transform: var(--label-case);
+  color: var(--muted);
+}
+
+#pages { display: flex; flex-direction: column; gap: 6px; }
+.page-row { display: grid; grid-template-columns: 1.2fr 80px 80px 1fr auto 32px; gap: 6px; align-items: center; }
+.page-row input, .page-row select { min-width: 0; padding: 6px 8px; font-size: 13px; }
+.page-row button { padding: 4px 0; }
+
+.hint { margin: 0; font-size: 12px; color: var(--muted); opacity: 0.8; }
+
+#connect-btn { margin-top: 4px; letter-spacing: var(--label-spacing); text-transform: var(--label-case); }
+#status { min-height: 18px; margin: 0; font-size: 13px; text-align: center; color: var(--muted); }
+#status.error { color: var(--danger); }
+
+/* ---- Connected bar ---- */
+
+#bar {
+  height: 44px; /* keep in sync with BAR_HEIGHT in main.js */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--bar-border);
+  box-shadow: var(--bar-shadow);
+}
+
+#tabs { display: flex; gap: 6px; flex: 1; overflow-x: auto; }
+#bar button { padding: 5px 12px; font-size: 13px; white-space: nowrap; }
+
+.tab { border-color: transparent; color: var(--tab-text); background: transparent; }
+.tab.active {
+  color: var(--tab-active-text);
+  border-color: var(--tab-active-border);
+  background: var(--tab-active-bg);
+  text-shadow: var(--tab-glow);
+}
+
+#host-label { font-size: 12px; color: var(--muted); margin-right: 6px; white-space: nowrap; }
+
+#empty-note { text-align: center; margin-top: 18vh; color: var(--muted); line-height: 1.6; }
