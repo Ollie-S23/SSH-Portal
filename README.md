@@ -45,6 +45,11 @@ The portable .exe appears in the `dist` folder.
   - **Delete** removes an imported theme (built-in ones cannot be deleted). Imported themes live in the app's data folder, in `themes`.
   - To make a built-in theme the default, move the `:root,` prefix in its file and change `DEFAULT_THEME`.
   - Checker code: `functions/themes.js`.
+- **Files tab**: after connecting, two panes like WinSCP: this computer on the left, the server on the right.
+  Browse (double-click to open a folder, type a path, Up, Refresh, drive list), make folders (F7), rename (F2),
+  delete (Delete key; local files go to the Recycle Bin / Trash), and copy files or whole folders between the two:
+  select items and use "Upload →" or "← Download" (or drag across, or F5). It asks before replacing anything that already exists,
+  shows progress, and can be cancelled. Needs SFTP on the server.
 - **Terminal tab**: after connecting, a tab with command-line sessions, like PuTTY. "+ Server" opens a shell on the server
   over the same SSH login; "+ This computer" opens a shell on your own computer (PowerShell on Windows, your login shell on Mac/Linux).
   Open up to 12, switch between them with the small tabs, close one with its ×. Tab completion works.
@@ -77,6 +82,6 @@ The portable .exe appears in the `dist` folder.
 `config.yaml` lists every feature with a comment. Change `true` to `false` to turn one off, or comment the line out
 (`#`) to use its default (on). Close and reopen the app to apply. Switched-off features are hidden and also refused by the program.
 Sections: `connection` (password / key login, auto-detect and its page limit, custom pages, SSH tunnels, self-signed certificates),
-`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect), `tools` (Terminal, This computer shell), `themes` (theme picker, import, export, template, delete).
+`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect), `tools` (Files, Terminal, This computer shell), `themes` (theme picker, import, export, template, delete).
 The app looks for it next to the `.exe` first, so the portable build can be changed without rebuilding; otherwise it uses the copy built in.
 The server identity check (host key) and "passwords are never stored" can't be turned off.

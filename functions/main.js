@@ -10,6 +10,7 @@ const { openSsh } = require('./ssh');
 const { openTunnel } = require('./tunnel');
 const { discover } = require('./discover');
 const localTerm = require('./localterm');
+const { Remote } = require('./sftp');
 const themesLib = require('./themes');
 const { loadConfig } = require('./config');
 const { createStore, upsertConnection, cleanPages } = require('./store');
@@ -114,7 +115,7 @@ function ensureView(page) {
 
 function showTab(id) {
   if (String(id).startsWith('tool:')) {
-    // The Terminal is drawn by the app screen itself, so hide every web page behind it.
+    // Files and Terminal are drawn by the app screen itself, so hide every web page behind it.
     for (const v of Object.values(views)) v.setVisible(false);
     currentId = null;
     return true;
@@ -131,6 +132,12 @@ function showTab(id) {
 function teardown() {
   if (!session) return;
   session.closing = true;
+  session.op?.abort();
+  try {
+    session.remote?.close();
+  } catch {
+    /* already closed */
+  }
   for (const t of session.terms.values()) {
     try {
       t?.close();
@@ -386,7 +393,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
     }
   }
 
-  session = { host, conn, pages, tunnels, tunnelPorts, certTargets, closing: false, terms: new Map() };
+  session = { host, conn, pages, tunnels, tunnelPorts, certTargets, closing: false, remote: null, terms: new Map(), op: null };
   conn.on('error', () => {});
   conn.on('close', () => {
     if (session && session.conn === conn && !session.closing) {
@@ -424,7 +431,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
     ok: true,
     label: `${username}@${host}:${port}${notice}`,
     pages: pages.map(({ id, name: pageName }) => ({ id, name: pageName })),
-    tools: { terminal: F.tools.terminal, localTerminal: F.tools.terminal && F.tools.local_terminal },
+    tools: { files: F.tools.file_browser, terminal: F.tools.terminal, localTerminal: F.tools.terminal && F.tools.local_terminal },
   };
 });
 
@@ -455,7 +462,7 @@ ipcMain.handle('disconnect', () => {
   if (F.tabs.disconnect_button) teardown();
 });
 
-// ---- Terminal tab ----------------------------------------------------------
+// ---- Files and Terminal tabs ----------------------------------------------------------
 
 const OFF_TOOL = 'This tool is turned off in config.yaml.';
 const termOn = () => F.tools.terminal;
@@ -472,6 +479,171 @@ function tool(name, enabled, fn) {
     }
   });
 }
+
+const str = (v, max = 4096) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null);
+const filesOn = () => F.tools.file_browser;
+
+/** The server's file system (SFTP), opened the first time the Files tab needs it. */
+async function getRemote() {
+  if (!session) throw new Error('Not connected.');
+  if (!session.remote) session.remote = await Remote.open(session.conn);
+  return session.remote;
+}
+
+// -- This computer --
+
+ipcMain.handle('local-list', (_e, dir) => {
+  if (!filesOn()) return { error: OFF_TOOL };
+  try {
+    const where = path.resolve(str(dir) || os.homedir());
+    const entries = [];
+    for (const name of fs.readdirSync(where)) {
+      try {
+        const s = fs.statSync(path.join(where, name)); // follows links, so a link to a folder opens like a folder
+        entries.push({ name, isDir: s.isDirectory(), size: s.size, mtimeMs: s.mtimeMs });
+      } catch {
+        /* skip files that can't be read */
+      }
+    }
+    return { path: where, parent: path.dirname(where), entries };
+  } catch (err) {
+    return { error: `Can't open that folder: ${err.message}` };
+  }
+});
+
+ipcMain.handle('local-drives', () => {
+  if (process.platform !== 'win32') return ['/'];
+  const out = [];
+  for (let c = 65; c <= 90; c++) {
+    const root = `${String.fromCharCode(c)}:\\`;
+    if (fs.existsSync(root)) out.push(root);
+  }
+  return out;
+});
+
+ipcMain.handle('local-mkdir', (_e, dir, name) => {
+  if (!filesOn()) return { error: OFF_TOOL };
+  try {
+    if (!str(dir) || !str(name, 255) || /[\\/]/.test(name)) return { error: 'Enter a folder name without slashes.' };
+    fs.mkdirSync(path.join(dir, name));
+    return { ok: true };
+  } catch (err) {
+    return { error: err.message };
+  }
+});
+
+ipcMain.handle('local-rename', (_e, from, newName) => {
+  if (!filesOn()) return { error: OFF_TOOL };
+  try {
+    if (!str(from) || !str(newName, 255) || /[\\/]/.test(newName)) return { error: 'Enter a name without slashes.' };
+    const to = path.join(path.dirname(from), newName);
+    if (fs.existsSync(to)) return { error: `${newName} already exists.` };
+    fs.renameSync(from, to);
+    return { ok: true };
+  } catch (err) {
+    return { error: err.message };
+  }
+});
+
+// Local files go to the Recycle Bin / Trash, so a slip can be undone.
+ipcMain.handle('local-delete', async (_e, paths) => {
+  if (!filesOn()) return { error: OFF_TOOL };
+  try {
+    for (const p of Array.isArray(paths) ? paths.slice(0, 1000) : []) if (str(p)) await shell.trashItem(p);
+    return { ok: true };
+  } catch (err) {
+    return { error: err.message };
+  }
+});
+
+// -- The server --
+
+tool('remote-list', filesOn, async (d) => {
+  const remote = await getRemote();
+  const dir = await remote.realpath(str(d.path) || '.');
+  return { path: dir, entries: await remote.list(dir) };
+});
+
+tool('remote-mkdir', filesOn, async (d) => {
+  if (!str(d.dir) || !str(d.name, 255) || d.name.includes('/')) return { error: 'Enter a folder name without slashes.' };
+  await (await getRemote()).mkdir(`${d.dir.replace(/\/$/, '')}/${d.name}`);
+  return { ok: true };
+});
+
+tool('remote-rename', filesOn, async (d) => {
+  if (!str(d.from) || !str(d.newName, 255) || d.newName.includes('/')) return { error: 'Enter a name without slashes.' };
+  const remote = await getRemote();
+  const to = `${d.from.slice(0, d.from.lastIndexOf('/'))}/${d.newName}`;
+  if (await remote.statOrNull(to)) return { error: `${d.newName} already exists.` };
+  await remote.rename(d.from, to);
+  return { ok: true };
+});
+
+tool('remote-delete', filesOn, async (d) => {
+  const remote = await getRemote();
+  for (const p of Array.isArray(d.paths) ? d.paths.slice(0, 1000) : []) if (str(p) && p !== '/') await remote.remove(p);
+  return { ok: true };
+});
+
+/** Names that already exist in the destination folder (so the screen can ask before replacing). */
+tool('transfer-conflicts', filesOn, async (d) => {
+  const names = (Array.isArray(d.names) ? d.names : []).filter((n) => str(n, 255));
+  if (!str(d.destDir)) return { conflicts: [] };
+  if (d.direction === 'up') {
+    const there = new Set((await (await getRemote()).list(d.destDir)).map((e) => e.name));
+    return { conflicts: names.filter((n) => there.has(n)) };
+  }
+  const there = new Set(fs.readdirSync(d.destDir));
+  return { conflicts: names.filter((n) => there.has(n)) };
+});
+
+/** Copy files or folders: direction 'up' (this computer to the server) or 'down'. */
+tool('transfer', filesOn, async (d) => {
+  if (session.op) return { error: 'A copy is already running. Wait for it or cancel it.' };
+  const items = (Array.isArray(d.items) ? d.items : []).filter((p) => str(p)).slice(0, 1000);
+  const destDir = str(d.destDir);
+  if (!items.length || !destDir || !['up', 'down'].includes(d.direction)) return { error: 'Choose something to copy first.' };
+  const remote = await getRemote();
+  const ctl = new AbortController();
+  session.op = ctl;
+  const mine = session;
+  try {
+    let total = 0;
+    for (const p of items) total += d.direction === 'up' ? Remote.localSize(p) : await remote.size(p);
+    let done = 0;
+    let last = 0;
+    let current = '';
+    const send = (force) => {
+      const now = Date.now();
+      if (!force && now - last < 100) return;
+      last = now;
+      win?.webContents.send('progress', { done, total, file: current });
+    };
+    const opts = {
+      signal: ctl.signal,
+      onBytes: (n) => {
+        done += n;
+        send(false);
+      },
+      onFile: (name) => {
+        current = name;
+        send(true);
+      },
+    };
+    for (const p of items) {
+      if (d.direction === 'up') await remote.upload(p, destDir, opts);
+      else await remote.download(p, destDir, opts);
+    }
+    send(true);
+    return { ok: true, bytes: done };
+  } catch (err) {
+    return { error: err.message === 'Cancelled' ? 'Cancelled.' : err.message };
+  } finally {
+    if (mine.op === ctl) mine.op = null;
+  }
+});
+
+ipcMain.handle('cancel-transfer', () => session?.op?.abort());
 
 // Terminals: any number of sessions. kind "ssh" is a shell on the server over the same SSH login, kind "local" is a
 // shell on this computer. Each session has an id made by the screen (t1, t2, ...). --

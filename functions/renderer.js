@@ -19,7 +19,7 @@ const PRESETS = [
 ];
 
 let connections = [];
-let tabs = []; // web pages first, then the Terminal tool: { id, name, tool? }
+let tabs = []; // Terminal and Files first, then the web pages: { id, name, tool? }
 
 const label = (c) => c.name || `${c.username}@${c.host}`;
 const detail = (c) => `${c.username}@${c.host}:${c.port}`;
@@ -193,12 +193,12 @@ function renderTabs(activeId) {
         className: t.id === activeId ? 'tab active' : 'tab',
       });
       btn.addEventListener('click', async () => {
-        await window.portal.selectTab(t.id); // for the Terminal this hides the web pages behind it
+        await window.portal.selectTab(t.id); // for a tool this hides the web pages behind it
         if (t.tool) Tools.show(t.tool);
         else Tools.hide();
         renderTabs(t.id);
       });
-      // a | divider between the Terminal and the web pages
+      // a | divider between the tools and the web pages
       if (i > 0 && tabs[i - 1].tool && !t.tool) {
         const sep = Object.assign(document.createElement('span'), { className: 'tab-sep', textContent: '|' });
         return [sep, btn];
@@ -209,8 +209,11 @@ function renderTabs(activeId) {
 }
 
 function showConnected(result) {
-  const tools = [features.tools.terminal && result.tools?.terminal && { id: 'tool:term', name: 'Terminal', tool: 'terminal' }].filter(Boolean);
-  tabs = [...tools, ...result.pages]; // Terminal first, then a | and the web pages
+  const tools = [
+    features.tools.terminal && result.tools?.terminal && { id: 'tool:term', name: 'Terminal', tool: 'terminal' },
+    features.tools.file_browser && result.tools?.files && { id: 'tool:files', name: 'Files', tool: 'files' },
+  ].filter(Boolean);
+  tabs = [...tools, ...result.pages]; // Terminal and Files first, then a | and the web pages
   Tools.reset({ localTerminal: Boolean(features.tools.local_terminal && result.tools?.localTerminal) });
   $('connect-screen').hidden = true;
   $('bar').hidden = false;

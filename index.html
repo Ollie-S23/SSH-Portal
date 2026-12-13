@@ -113,10 +113,22 @@
     Disconnect and add one under "Web pages to open after connecting".</p>
 
   <section id="tool-panel" hidden></section>
+  <dialog id="dialog">
+    <form method="dialog">
+      <h3 id="dlg-title"></h3>
+      <p id="dlg-text"></p>
+      <input id="dlg-input" spellcheck="false">
+      <div class="dlg-buttons">
+        <button id="dlg-cancel" value="cancel" type="submit" formnovalidate>Cancel</button>
+        <button id="dlg-ok" value="ok" type="submit">OK</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
   <script src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
   <script src="functions/tools.js"></script>
+  <script src="functions/tool-files.js"></script>
   <script src="functions/tool-terminal.js"></script>
   <script src="functions/renderer.js"></script>
 </body>

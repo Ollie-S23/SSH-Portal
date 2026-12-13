@@ -27,6 +27,7 @@ const SCHEMA = {
     disconnect_button: { type: 'boolean', default: true },
   },
   tools: {
+    file_browser: { type: 'boolean', default: true },
     terminal: { type: 'boolean', default: true },
     local_terminal: { type: 'boolean', default: true },
   },

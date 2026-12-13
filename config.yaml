@@ -90,10 +90,15 @@ tabs:
 
 
 # ----------------------------------------------------------------------------
-#  TOOLS: the "Terminal" tab shown after connecting
+#  TOOLS: the "Terminal" and "Files" tabs shown after connecting
 #  (It uses the same SSH login. Nothing extra is opened or installed.)
 # ----------------------------------------------------------------------------
 tools:
+  # Files tab: this computer on the left, the server on the right. Browse,
+  # make folders, rename, delete, and copy files or whole folders between the
+  # two. Needs SFTP on the server (almost every SSH server has it).
+  file_browser: true
+
   # Terminal tab: command-line sessions on the server. Open as many as you like.
   terminal: true
 
