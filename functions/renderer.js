@@ -19,7 +19,7 @@ const PRESETS = [
 ];
 
 let connections = [];
-let tabs = [];
+let tabs = []; // web pages first, then the Terminal tool: { id, name, tool? }
 
 const label = (c) => c.name || `${c.username}@${c.host}`;
 const detail = (c) => `${c.username}@${c.host}:${c.port}`;
@@ -186,32 +186,46 @@ function applyConfig() {
 
 function renderTabs(activeId) {
   $('tabs').replaceChildren(
-    ...tabs.map((t) => {
+    ...tabs.flatMap((t, i) => {
       const btn = Object.assign(document.createElement('button'), {
         type: 'button',
         textContent: t.name,
         className: t.id === activeId ? 'tab active' : 'tab',
       });
       btn.addEventListener('click', async () => {
-        await window.portal.selectTab(t.id);
+        await window.portal.selectTab(t.id); // for the Terminal this hides the web pages behind it
+        if (t.tool) Tools.show(t.tool);
+        else Tools.hide();
         renderTabs(t.id);
       });
-      return btn;
+      // a | divider between the Terminal and the web pages
+      if (i > 0 && tabs[i - 1].tool && !t.tool) {
+        const sep = Object.assign(document.createElement('span'), { className: 'tab-sep', textContent: '|' });
+        return [sep, btn];
+      }
+      return [btn];
     }),
   );
 }
 
 function showConnected(result) {
-  tabs = result.pages;
+  const tools = [features.tools.terminal && result.tools?.terminal && { id: 'tool:term', name: 'Terminal', tool: 'terminal' }].filter(Boolean);
+  tabs = [...tools, ...result.pages]; // Terminal first, then a | and the web pages
+  Tools.reset({ localTerminal: Boolean(features.tools.local_terminal && result.tools?.localTerminal) });
   $('connect-screen').hidden = true;
   $('bar').hidden = false;
   $('host-label').textContent = result.label;
   $('empty-note').hidden = tabs.length > 0;
-  renderTabs(tabs[0]?.id);
-  if (tabs.length) window.portal.selectTab(tabs[0].id);
+  const first = result.pages[0] || tabs[0]; // still opens on the first web page
+  renderTabs(first?.id);
+  if (first) {
+    window.portal.selectTab(first.id);
+    if (first.tool) Tools.show(first.tool);
+  }
 }
 
 function showConnectScreen(message = '', kind = '') {
+  Tools.reset();
   $('bar').hidden = true;
   $('empty-note').hidden = true;
   $('connect-screen').hidden = false;

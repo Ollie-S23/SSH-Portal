@@ -7,7 +7,7 @@
 #      line. A missing line uses the default, which is the value shown here,
 #      so every feature is allowed unless you say false.
 #    - Keep the indentation (two spaces). Sections (connection, saved, tabs,
-#      themes) must stay at the left edge.
+#      tools, themes) must stay at the left edge.
 #    - Save the file, then close and reopen the app. Changes apply on start.
 #    - If a line is wrong (a typo, or a word other than true/false), the app
 #      ignores that line, uses its default, and shows a warning at the start.
@@ -87,6 +87,20 @@ tabs:
   # Show the Disconnect button. If false you can only leave a connection by
   # closing the app (or when the connection drops).
   disconnect_button: true
+
+
+# ----------------------------------------------------------------------------
+#  TOOLS: the "Terminal" tab shown after connecting
+#  (It uses the same SSH login. Nothing extra is opened or installed.)
+# ----------------------------------------------------------------------------
+tools:
+  # Terminal tab: command-line sessions on the server. Open as many as you like.
+  terminal: true
+
+  # Inside the Terminal tab, "+ This computer" opens a shell on your own computer
+  # (PowerShell on Windows, your login shell on Mac/Linux), next to the server ones.
+  # Only works if terminal is true.
+  local_terminal: true
 
 
 # ----------------------------------------------------------------------------

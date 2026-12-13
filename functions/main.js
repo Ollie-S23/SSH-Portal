@@ -2,13 +2,14 @@
 // Opens the window, signs in over SSH, builds the tabs for the server's web pages,
 // sets up tunnels and auto-detect, and saves connections.
 
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, clipboard } = require('electron');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
 const { openSsh } = require('./ssh');
 const { openTunnel } = require('./tunnel');
 const { discover } = require('./discover');
+const localTerm = require('./localterm');
 const themesLib = require('./themes');
 const { loadConfig } = require('./config');
 const { createStore, upsertConnection, cleanPages } = require('./store');
@@ -112,6 +113,12 @@ function ensureView(page) {
 }
 
 function showTab(id) {
+  if (String(id).startsWith('tool:')) {
+    // The Terminal is drawn by the app screen itself, so hide every web page behind it.
+    for (const v of Object.values(views)) v.setVisible(false);
+    currentId = null;
+    return true;
+  }
   const page = session?.pages.find((p) => p.id === id);
   if (!page) return false;
   const view = ensureView(page);
@@ -124,6 +131,13 @@ function showTab(id) {
 function teardown() {
   if (!session) return;
   session.closing = true;
+  for (const t of session.terms.values()) {
+    try {
+      t?.close();
+    } catch {
+      /* already closed */
+    }
+  }
   for (const v of Object.values(views)) {
     win.contentView.removeChildView(v);
     v.webContents.close();
@@ -372,7 +386,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
     }
   }
 
-  session = { host, conn, pages, tunnels, tunnelPorts, certTargets, closing: false };
+  session = { host, conn, pages, tunnels, tunnelPorts, certTargets, closing: false, terms: new Map() };
   conn.on('error', () => {});
   conn.on('close', () => {
     if (session && session.conn === conn && !session.closing) {
@@ -410,6 +424,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
     ok: true,
     label: `${username}@${host}:${port}${notice}`,
     pages: pages.map(({ id, name: pageName }) => ({ id, name: pageName })),
+    tools: { terminal: F.tools.terminal, localTerminal: F.tools.terminal && F.tools.local_terminal },
   };
 });
 
@@ -439,6 +454,87 @@ ipcMain.handle('reload', () => {
 ipcMain.handle('disconnect', () => {
   if (F.tabs.disconnect_button) teardown();
 });
+
+// ---- Terminal tab ----------------------------------------------------------
+
+const OFF_TOOL = 'This tool is turned off in config.yaml.';
+const termOn = () => F.tools.terminal;
+
+/** Wrap a handler: checks the connection and turns errors into { error } for the screen. */
+function tool(name, enabled, fn) {
+  ipcMain.handle(name, async (_e, d = {}) => {
+    if (!enabled()) return { error: OFF_TOOL };
+    if (!session) return { error: 'Not connected.' };
+    try {
+      return await fn(d);
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
+}
+
+// Terminals: any number of sessions. kind "ssh" is a shell on the server over the same SSH login, kind "local" is a
+// shell on this computer. Each session has an id made by the screen (t1, t2, ...). --
+
+const MAX_TERMINALS = 12;
+const ID_RE = /^t\d{1,5}$/;
+const kindOn = (kind) => termOn() && (kind === 'ssh' || (kind === 'local' && F.tools.local_terminal));
+
+tool('term-open', () => true, async (d) => {
+  const id = String(d.id || '');
+  const kind = d.kind === 'local' ? 'local' : 'ssh';
+  if (!ID_RE.test(id)) return { error: 'Bad terminal id.' };
+  if (!kindOn(kind)) return { error: OFF_TOOL };
+  if (session.terms.has(id)) return { ok: true, running: true };
+  if (session.terms.size >= MAX_TERMINALS) return { error: `At most ${MAX_TERMINALS} terminals can be open. Close one first.` };
+  const cols = Math.min(Math.max(Number(d.cols) || 80, 10), 500);
+  const rows = Math.min(Math.max(Number(d.rows) || 24, 2), 200);
+  const mine = session;
+  const emit = (text) => win?.webContents.send('term-data', id, text);
+  const ended = (self) => {
+    if (mine.terms.get(id) === self) mine.terms.delete(id);
+    if (!mine.closing) win?.webContents.send('term-exit', id);
+  };
+  if (kind === 'local') {
+    const handle = localTerm.open({ cols, rows, onData: emit, onExit: () => ended(handle) });
+    mine.terms.set(id, handle);
+    return { ok: true };
+  }
+  const stream = await new Promise((resolve, reject) => {
+    session.conn.shell({ term: 'xterm-256color', cols, rows }, (err, s) => (err ? reject(err) : resolve(s)));
+  });
+  mine.terms.set(id, stream);
+  stream.on('data', (chunk) => emit(chunk.toString('utf8')));
+  stream.stderr?.on('data', (chunk) => emit(chunk.toString('utf8')));
+  stream.on('close', () => ended(stream));
+  return { ok: true };
+});
+
+ipcMain.handle('term-write', (_e, id, data) => {
+  if (termOn() && session?.terms.has(id) && typeof data === 'string' && data.length <= 65536) session.terms.get(id).write(data);
+});
+
+ipcMain.handle('term-resize', (_e, id, cols, rows) => {
+  if (termOn() && session?.terms.has(id) && Number.isInteger(cols) && Number.isInteger(rows) && cols > 0 && rows > 0) {
+    session.terms.get(id).setWindow(rows, cols, 0, 0);
+  }
+});
+
+ipcMain.handle('term-close', (_e, id) => {
+  const t = session?.terms.get(id);
+  session?.terms.delete(id);
+  try {
+    t?.close();
+  } catch {
+    /* already closed */
+  }
+});
+
+// Copy / paste for the terminal, through the system clipboard (works in and outside the app)
+ipcMain.handle('clipboard-write', (_e, text) => {
+  if (typeof text === 'string' && text.length <= 5_000_000) clipboard.writeText(text);
+});
+ipcMain.handle('clipboard-read', () => clipboard.readText());
 
 function createWindow() {
   win = new BrowserWindow({

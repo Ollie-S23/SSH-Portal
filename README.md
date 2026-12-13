@@ -45,6 +45,11 @@ The portable .exe appears in the `dist` folder.
   - **Delete** removes an imported theme (built-in ones cannot be deleted). Imported themes live in the app's data folder, in `themes`.
   - To make a built-in theme the default, move the `:root,` prefix in its file and change `DEFAULT_THEME`.
   - Checker code: `functions/themes.js`.
+- **Terminal tab**: after connecting, a tab with command-line sessions, like PuTTY. "+ Server" opens a shell on the server
+  over the same SSH login; "+ This computer" opens a shell on your own computer (PowerShell on Windows, your login shell on Mac/Linux).
+  Open up to 12, switch between them with the small tabs, close one with its ×. Tab completion works.
+  Copy: select text and press Ctrl+C (with nothing selected, Ctrl+C is the normal interrupt) or Ctrl+Shift+C. Paste: Ctrl+V,
+  Ctrl+Shift+V, or right-click. Right-click also copies a selection.
 - **Saved / Recent**: click an entry to fill the form. Tick "Keep in the Saved list" to pin it.
   Recent keeps the last 15 unsaved connections.
 - If SSH fails, you get "Failed: <reason>" and no pages open.
@@ -64,12 +69,14 @@ The portable .exe appears in the `dist` folder.
 - https://www.electronjs.org/docs/latest/tutorial/security
 - https://github.com/mscdex/ssh2
 - https://www.electron.build/
+- https://xtermjs.org/
+- https://github.com/homebridge/node-pty-prebuilt-multiarch
 
 ## Turning features on and off (config.yaml)
 
 `config.yaml` lists every feature with a comment. Change `true` to `false` to turn one off, or comment the line out
 (`#`) to use its default (on). Close and reopen the app to apply. Switched-off features are hidden and also refused by the program.
 Sections: `connection` (password / key login, auto-detect and its page limit, custom pages, SSH tunnels, self-signed certificates),
-`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect), `themes` (theme picker, import, export, template, delete).
+`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect), `tools` (Terminal, This computer shell), `themes` (theme picker, import, export, template, delete).
 The app looks for it next to the `.exe` first, so the portable build can be changed without rebuilding; otherwise it uses the copy built in.
 The server identity check (host key) and "passwords are never stored" can't be turned off.

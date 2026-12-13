@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
   <title>SSH Portal</title>
+  <link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
   <link rel="stylesheet" href="style/style.css">
   <script src="functions/theme-init.js"></script>
 </head>
@@ -111,6 +112,12 @@
   <p id="empty-note" hidden>Connected, but no web pages are set up for this connection.<br>
     Disconnect and add one under "Web pages to open after connecting".</p>
 
+  <section id="tool-panel" hidden></section>
+
+  <script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="functions/tools.js"></script>
+  <script src="functions/tool-terminal.js"></script>
   <script src="functions/renderer.js"></script>
 </body>
 </html>

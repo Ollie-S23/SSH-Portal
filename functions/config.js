@@ -26,6 +26,10 @@ const SCHEMA = {
     reload_button: { type: 'boolean', default: true },
     disconnect_button: { type: 'boolean', default: true },
   },
+  tools: {
+    terminal: { type: 'boolean', default: true },
+    local_terminal: { type: 'boolean', default: true },
+  },
   themes: {
     theme_picker: { type: 'boolean', default: true },
     import: { type: 'boolean', default: true },
