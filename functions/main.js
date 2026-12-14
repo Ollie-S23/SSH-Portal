@@ -17,11 +17,13 @@ const { createStore, upsertConnection, cleanPages } = require('./store');
 
 // Must match the height of #bar in style.css.
 const BAR_HEIGHT = 44;
+const FULL_STRIP = 6; // thin clickable strip kept at the top in full screen
 
 const HOST_RE = /^[a-zA-Z0-9.-]+$/;
 const USER_RE = /^[a-zA-Z0-9_.-]+$/;
 
 let win = null;
+let full = false; // full screen: tab bar hidden, current page fills the window
 let store = null;
 let views = {}; // page id -> WebContentsView
 let currentId = null;
@@ -62,21 +64,27 @@ function errorPage(page, detail) {
   const html = `<body style="background:${c.bg};color:${c.text};font-family:Segoe UI,sans-serif;text-align:center;padding-top:15vh">
     <h2 style="color:${c.danger}">Couldn't open ${esc(page.name)}</h2>
     <p>${esc(detail)}</p>
-    <p>The SSH login works, but this page didn't load. The service may be stopped,<br>
-    on a different port, or not listening where you expect. <a style="color:${c.accent}" href="${esc(page.url)}">Retry</a></p></body>`;
+    <p>${page.local ? 'Check the address and that the site is reachable from this computer.' : "The SSH login works, but this page didn't load. The service may be stopped,<br>on a different port, or not listening where you expect."} <a style="color:${c.accent}" href="${esc(page.url)}">Retry</a></p></body>`;
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
 }
 
 function layout() {
   if (!win || !currentId || !views[currentId]) return;
   const { width, height } = win.getContentBounds();
-  views[currentId].setBounds({ x: 0, y: BAR_HEIGHT, width, height: height - BAR_HEIGHT });
+  const top = full ? FULL_STRIP : BAR_HEIGHT;
+  views[currentId].setBounds({ x: 0, y: top, width, height: height - top });
 }
 
 function ensureView(page) {
   if (views[page.id]) return views[page.id];
   const view = new WebContentsView({
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      // address tabs: own cookies, kept on disk or forgotten when the app closes (tabs.remember_site_data)
+      ...(page.local ? { partition: page.remember ? 'persist:portal-local' : 'portal-local-temp' } : {}),
+    },
   });
   const wc = view.webContents;
 
@@ -85,7 +93,7 @@ function ensureView(page) {
   wc.setWindowOpenHandler(({ url }) => {
     try {
       const u = new URL(url);
-      if (isOwn(u)) wc.loadURL(url);
+      if (isOwn(u) || (page.local && /^https?:$/.test(u.protocol))) wc.loadURL(url);
       else if (u.protocol === 'http:' || u.protocol === 'https:') shell.openExternal(url);
     } catch {
       /* ignore bad URLs */
@@ -95,7 +103,7 @@ function ensureView(page) {
   wc.on('will-navigate', (event, url) => {
     try {
       const u = new URL(url);
-      if (u.protocol === 'data:' || isOwn(u)) return;
+      if (u.protocol === 'data:' || isOwn(u) || (page.local && /^https?:$/.test(u.protocol))) return;
       event.preventDefault();
       if (u.protocol === 'http:' || u.protocol === 'https:') shell.openExternal(url);
     } catch {
@@ -107,13 +115,41 @@ function ensureView(page) {
     wc.loadURL(errorPage(page, desc));
   });
 
+  if (page.local) {
+    // keep the address box in step with where the page really is
+    const report = (_e, url) => win?.webContents.send('local-url', page.id, url);
+    wc.on('did-navigate', report);
+    wc.on('did-navigate-in-page', report);
+  }
+
+  // Esc leaves full screen (the page itself never sees it while in full screen)
+  wc.on('before-input-event', (event, input) => {
+    if (full && input.type === 'keyDown' && input.key === 'Escape') {
+      event.preventDefault();
+      setFull(false);
+    }
+  });
+
   win.contentView.addChildView(view);
   wc.loadURL(page.url);
   views[page.id] = view;
   return view;
 }
 
+function setFull(on) {
+  on = Boolean(on) && F.tabs.fullscreen_button && Boolean(currentId); // only a web page can go full screen
+  if (on === full) return full;
+  full = on;
+  if (win) {
+    win.setFullScreen(on);
+    layout();
+    win.webContents.send('fullscreen-changed', on);
+  }
+  return full;
+}
+
 function showTab(id) {
+  if (full) setFull(false);
   if (String(id).startsWith('tool:')) {
     // Files and Terminal are drawn by the app screen itself, so hide every web page behind it.
     for (const v of Object.values(views)) v.setVisible(false);
@@ -131,6 +167,7 @@ function showTab(id) {
 
 function teardown() {
   if (!session) return;
+  if (full) setFull(false);
   session.closing = true;
   session.op?.abort();
   try {
@@ -162,7 +199,9 @@ function teardown() {
 app.on('certificate-error', (event, _wc, url, _error, _cert, callback) => {
   try {
     const u = new URL(url);
-    if (session && session.certTargets.has(`${u.hostname}:${effectivePort(u)}`)) {
+    const own = session && session.certTargets.has(`${u.hostname}:${effectivePort(u)}`);
+    const serverAddress = session && F.connection.accept_self_signed_certs && u.hostname === session.host; // address tabs on the server
+    if (own || serverAddress) {
       event.preventDefault();
       callback(true);
       return;
@@ -360,7 +399,9 @@ ipcMain.handle('connect', async (_e, d = {}) => {
       pagePort = t.port;
     }
     if (p.scheme === 'https' && F.connection.accept_self_signed_certs) certTargets.add(`${pageHost}:${pagePort}`);
-    pages.push({ id: `p${pages.length}`, name: p.name, url: `${p.scheme}://${pageHost}:${pagePort}${p.path}` });
+    // tab label shows the server's own port, e.g. "Homepage (3000)" (not when the name already has it)
+    const label = p.name.includes(String(p.port)) ? p.name : `${p.name} (${p.port})`;
+    pages.push({ id: `p${pages.length}`, name: label, url: `${p.scheme}://${pageHost}:${pagePort}${p.path}` });
   };
   try {
     for (const p of cleaned.pages) await addPage(p);
@@ -452,6 +493,7 @@ ipcMain.handle('clear-recents', () => {
 });
 
 ipcMain.handle('select-tab', (_e, id) => showTab(id));
+ipcMain.handle('set-fullscreen', (_e, on) => setFull(on));
 
 ipcMain.handle('reload', () => {
   if (!F.tabs.reload_button) return;
@@ -460,6 +502,97 @@ ipcMain.handle('reload', () => {
 
 ipcMain.handle('disconnect', () => {
   if (F.tabs.disconnect_button) teardown();
+});
+
+// ---- Address tabs: ordinary browser tabs opened on this computer (not through the server) ----
+
+const MAX_LOCAL_TABS = 12;
+let localCount = 0;
+
+function normalizeUrl(input) {
+  let s = typeof input === 'string' ? input.trim() : '';
+  if (!s || s.length > 2048) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
+    // plain addresses: http for localhost, IPs and host:port, https for everything else
+    const plain = /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?([/?#]|$)/i.test(s) || /^[^/\s]+:\d+([/?#]|$)/.test(s);
+    s = (plain ? 'http://' : 'https://') + s;
+  }
+  try {
+    const u = new URL(s);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+const BAD_ADDRESS = 'Enter a web address such as 192.168.0.154:9090 or example.com.';
+const localPage = (id) => session?.pages.find((p) => p.local && p.id === id);
+
+// Opening an address with "Remember site data" unticked also forgets anything saved earlier for that site.
+async function forgetSiteData(url) {
+  try {
+    const u = new URL(url);
+    const ses = require('electron').session.fromPartition('persist:portal-local');
+    await ses.clearStorageData({ origin: u.origin });
+    for (const c of await ses.cookies.get({})) {
+      const d = c.domain.replace(/^\./, '');
+      if (u.hostname === d || u.hostname.endsWith(`.${d}`) || d.endsWith(`.${u.hostname}`)) {
+        await ses.cookies.remove(`${c.secure ? 'https' : 'http'}://${d}${c.path}`, c.name);
+      }
+    }
+  } catch {
+    /* best effort */
+  }
+}
+
+// Has this address got saved cookies from an earlier "remembered" visit? (so the prompt can say so)
+ipcMain.handle('site-data-known', async (_e, input) => {
+  const url = normalizeUrl(input);
+  if (!url) return false;
+  try {
+    const host = new URL(url).hostname;
+    const ses = require('electron').session.fromPartition('persist:portal-local');
+    return (await ses.cookies.get({})).some((c) => {
+      const d = c.domain.replace(/^\./, '');
+      return host === d || host.endsWith(`.${d}`) || d.endsWith(`.${host}`);
+    });
+  } catch {
+    return false;
+  }
+});
+
+ipcMain.handle('new-local-tab', async (_e, input, remember) => {
+  if (!F.tabs.new_tab_button || !session) return { error: OFF };
+  if (session.pages.filter((p) => p.local).length >= MAX_LOCAL_TABS) return { error: `Up to ${MAX_LOCAL_TABS} address tabs at once.` };
+  const url = normalizeUrl(input);
+  if (!url) return { error: BAD_ADDRESS };
+  const keep = typeof remember === 'boolean' ? remember : F.tabs.remember_site_data;
+  if (!keep) await forgetSiteData(url);
+  const page = { id: `l${++localCount}`, name: new URL(url).host, url, local: true, remember: keep };
+  session.pages.push(page);
+  return { page: { id: page.id, name: page.name, url: page.url } };
+});
+
+ipcMain.handle('close-local-tab', (_e, id) => {
+  const page = localPage(id);
+  if (!page) return false;
+  if (views[id]) {
+    win.contentView.removeChildView(views[id]);
+    views[id].webContents.close();
+    delete views[id];
+  }
+  session.pages = session.pages.filter((p) => p !== page);
+  if (currentId === id) currentId = null;
+  return true;
+});
+
+ipcMain.handle('local-navigate', (_e, id, input) => {
+  const page = localPage(id);
+  if (!page) return { error: 'That tab is closed.' };
+  const url = normalizeUrl(input);
+  if (!url) return { error: BAD_ADDRESS };
+  page.url = url;
+  ensureView(page).webContents.loadURL(url);
+  return { url };
 });
 
 // ---- Files and Terminal tabs ----------------------------------------------------------
@@ -727,6 +860,9 @@ function createWindow() {
   win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, '..', 'index.html'));
   win.on('resize', layout);
+  win.on('leave-full-screen', () => {
+    if (full) setFull(false); // e.g. the OS took the window out of full screen
+  });
 }
 
 app.whenReady().then(() => {

@@ -348,3 +348,37 @@ dialog p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--tex
 dialog input { width: 100%; margin-bottom: 12px; }
 .dlg-buttons { display: flex; justify-content: flex-end; gap: 8px; }
 .dlg-buttons button.danger { color: var(--danger); border-color: var(--danger); }
+
+
+/* ---- Password show/hide, settings cog, full screen ---- */
+.pw { display: flex; gap: 6px; }
+.pw input { flex: 1; min-width: 0; }
+.pw-toggle { padding: 4px 10px; font-size: 12px; }
+#cog-wrap { position: relative; }
+#bar #cog-btn { padding: 4px 9px; font-size: 16px; line-height: 1; }
+#cog-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; min-width: 190px;
+  display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  background: var(--bar-bg); border: 1px solid var(--bar-border); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+}
+#cog-menu[hidden] { display: none; }
+#cog-menu label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+#bar #cog-menu button { text-align: left; }
+body.fs #bar { display: none; }
+#fs-strip { position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 100; cursor: pointer; background: var(--accent); opacity: .35; }
+#fs-strip:hover { opacity: .9; }
+#fs-strip[hidden] { display: none; }
+
+/* ---- Address tabs (the + button) ---- */
+.tab-new { font-weight: 700; padding: 5px 10px; }
+.tab-x { opacity: .6; padding: 0 2px; border-radius: 3px; }
+.tab-x:hover { opacity: 1; }
+#local-url { width: 280px; padding: 4px 8px; font-size: 12px; }
+#local-url[hidden] { display: none; }
+#local-url.bad { border-color: var(--danger); }
+#dlg-check-row { margin: 0 0 14px; font-size: 13px; color: var(--text); }
+dialog #dlg-check { width: auto; margin: 0; flex: none; }
+#dlg-check-row[hidden] { display: none; }
+#dlg-note { margin: -6px 0 14px; font-size: 12px; color: var(--accent); }
+#dlg-note[hidden] { display: none; }

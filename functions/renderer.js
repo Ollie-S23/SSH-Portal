@@ -19,6 +19,7 @@ const PRESETS = [
 ];
 
 let connections = [];
+let activeTabId = null;
 let tabs = []; // Terminal and Files first, then the web pages: { id, name, tool? }
 
 const label = (c) => c.name || `${c.username}@${c.host}`;
@@ -174,6 +175,9 @@ function applyConfig() {
   $('recent-section').hidden = !saved.recent_list;
   $('reload-btn').hidden = !tabCfg.reload_button;
   $('disconnect-btn').hidden = !tabCfg.disconnect_button;
+  $('cog-theme-label').hidden = !themeCfg.theme_picker;
+  $('fullscreen-btn').hidden = !tabCfg.fullscreen_button;
+  $('cog-wrap').hidden = !(tabCfg.reload_button || tabCfg.disconnect_button || tabCfg.fullscreen_button || themeCfg.theme_picker);
   $('theme-box').hidden = !themeCfg.theme_picker;
   $('theme-import').hidden = !themeCfg.import;
   $('theme-export').hidden = !themeCfg.export;
@@ -185,6 +189,7 @@ function applyConfig() {
 // ---- Connected view ------------------------------------------------------
 
 function renderTabs(activeId) {
+  activeTabId = activeId;
   $('tabs').replaceChildren(
     ...tabs.flatMap((t, i) => {
       const btn = Object.assign(document.createElement('button'), {
@@ -198,6 +203,15 @@ function renderTabs(activeId) {
         else Tools.hide();
         renderTabs(t.id);
       });
+      if (t.local) {
+        // tabs opened from the "+" button get a close mark
+        const x = Object.assign(document.createElement('span'), { className: 'tab-x', textContent: '\u00d7', title: 'Close tab' });
+        x.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeLocalTab(t);
+        });
+        btn.append(' ', x);
+      }
       // a | divider between the tools and the web pages
       if (i > 0 && tabs[i - 1].tool && !t.tool) {
         const sep = Object.assign(document.createElement('span'), { className: 'tab-sep', textContent: '|' });
@@ -205,8 +219,72 @@ function renderTabs(activeId) {
       }
       return [btn];
     }),
+    ...(features.tabs.new_tab_button
+      ? [Object.assign(document.createElement('button'), { type: 'button', className: 'tab tab-new', textContent: '+', title: 'Open an address in a new tab', onclick: addAddressTab })]
+      : []),
   );
+  const current = tabs.find((t) => t.id === activeId);
+  $('local-url').hidden = !current?.local;
+  if (current?.local) $('local-url').value = current.url;
 }
+
+// ---- Address tabs: open any web address on this computer (not through the server) ----
+
+// Web pages are native views drawn over the window, so hide them while a dialog is open.
+const restoreView = () => (activeTabId ? window.portal.selectTab(activeTabId) : null);
+
+async function addAddressTab() {
+  await window.portal.selectTab('tool:menu');
+  const answer = await Tools.askCheck(
+    'Open an address',
+    'Type a web address, e.g. 192.168.0.154:9090 or example.com. It opens in a tab on this computer, not through the server.',
+    '',
+    'Open',
+    'Remember site data (stay signed in next time)',
+    features.tabs.remember_site_data,
+    async (address) => ((await window.portal.siteDataKnown(address)) ? 'This page has been previously remembered. If it is unticked it will forget.' : ''),
+  );
+  if (!answer || !answer.value.trim()) return restoreView();
+  const r = await window.portal.newLocalTab(answer.value, answer.checked);
+  if (r.error) {
+    await Tools.confirm("Can't open that", r.error, 'OK');
+    return restoreView();
+  }
+  tabs.push({ id: r.page.id, name: r.page.name, url: r.page.url, local: true });
+  await window.portal.selectTab(r.page.id);
+  Tools.hide();
+  renderTabs(r.page.id);
+}
+
+async function closeLocalTab(t) {
+  await window.portal.closeLocalTab(t.id);
+  tabs = tabs.filter((x) => x !== t);
+  if (activeTabId !== t.id) return renderTabs(activeTabId);
+  const next = tabs.find((x) => !x.tool && !x.local) || tabs[0];
+  if (next) await window.portal.selectTab(next.id);
+  if (next?.tool) Tools.show(next.tool);
+  else Tools.hide();
+  renderTabs(next?.id ?? null);
+}
+
+$('local-url').addEventListener('keydown', async (e) => {
+  if (e.key !== 'Enter') return;
+  const r = await window.portal.localNavigate(activeTabId, $('local-url').value);
+  $('local-url').classList.toggle('bad', Boolean(r.error));
+  $('local-url').title = r.error || '';
+  if (r.url) {
+    const t = tabs.find((x) => x.id === activeTabId);
+    if (t) t.url = r.url;
+    $('local-url').value = r.url;
+    $('local-url').blur();
+  }
+});
+window.portal.onLocalUrl((id, url) => {
+  const t = tabs.find((x) => x.id === id);
+  if (!t) return;
+  t.url = url;
+  if (id === activeTabId && document.activeElement !== $('local-url')) $('local-url').value = url;
+});
 
 function showConnected(result) {
   const tools = [
@@ -273,6 +351,7 @@ function renderThemeOptions() {
     for (const t of list) group.appendChild(new Option(t.name, t.id));
     select.appendChild(group);
   }
+  $('cog-theme').replaceChildren(...[...select.children].map((g) => g.cloneNode(true)));
 }
 
 // The four colours main.js needs for the window background and page-load error screens,
@@ -293,6 +372,7 @@ function applyTheme(id) {
   if (!themes.some((t) => t.id === id)) id = DEFAULT_THEME;
   document.documentElement.dataset.theme = id;
   $('theme').value = id;
+  $('cog-theme').value = id;
   $('theme-delete').disabled = themes.find((t) => t.id === id)?.builtin !== false; // only imported themes
   try {
     localStorage.setItem('theme', id);
@@ -402,8 +482,57 @@ $('connect-form').addEventListener('submit', async (event) => {
   showConnected(result);
 });
 
-$('reload-btn').addEventListener('click', () => window.portal.reload());
+// Show / hide for password fields
+document.querySelectorAll('.pw-toggle').forEach((btn) =>
+  btn.addEventListener('click', () => {
+    const input = $(btn.dataset.for);
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.textContent = show ? 'Hide' : 'Show';
+    btn.setAttribute('aria-pressed', String(show));
+  }),
+);
+
+// Settings cog. Web pages are native views drawn over the window, so they are hidden while the menu
+// is open (otherwise they would cover it) and brought back when it closes.
+function setCog(open) {
+  if (open === !$('cog-menu').hidden) return;
+  $('cog-menu').hidden = !open;
+  $('cog-btn').setAttribute('aria-expanded', String(open));
+  if (open) window.portal.selectTab('tool:menu');
+  else if (activeTabId) window.portal.selectTab(activeTabId);
+}
+$('cog-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  setCog($('cog-menu').hidden);
+});
+document.addEventListener('click', (e) => {
+  if (!$('cog-menu').hidden && !$('cog-menu').contains(e.target)) setCog(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') setCog(false);
+});
+$('cog-theme').addEventListener('change', () => applyTheme($('cog-theme').value));
+
+// Full screen: main.js hides the tab bar and tells us when it starts and ends.
+window.portal.onFullscreen((on) => {
+  document.body.classList.toggle('fs', on);
+  $('fs-strip').hidden = !on;
+});
+$('fullscreen-btn').addEventListener('click', () => {
+  $('cog-menu').hidden = true;
+  $('cog-btn').setAttribute('aria-expanded', 'false');
+  // main.js shows the page again itself; it refuses on Files / Terminal (only web pages go full screen)
+  window.portal.selectTab(activeTabId).then(() => window.portal.setFullscreen(true));
+});
+$('fs-strip').addEventListener('click', () => window.portal.setFullscreen(false));
+
+$('reload-btn').addEventListener('click', () => {
+  setCog(false);
+  window.portal.reload();
+});
 $('disconnect-btn').addEventListener('click', async () => {
+  $('cog-menu').hidden = true;
   await window.portal.disconnect();
   showConnectScreen();
 });

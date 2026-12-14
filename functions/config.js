@@ -25,6 +25,9 @@ const SCHEMA = {
   tabs: {
     reload_button: { type: 'boolean', default: true },
     disconnect_button: { type: 'boolean', default: true },
+    fullscreen_button: { type: 'boolean', default: true },
+    new_tab_button: { type: 'boolean', default: true },
+    remember_site_data: { type: 'boolean', default: true },
   },
   tools: {
     file_browser: { type: 'boolean', default: true },

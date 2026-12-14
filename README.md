@@ -82,6 +82,6 @@ The portable .exe appears in the `dist` folder.
 `config.yaml` lists every feature with a comment. Change `true` to `false` to turn one off, or comment the line out
 (`#`) to use its default (on). Close and reopen the app to apply. Switched-off features are hidden and also refused by the program.
 Sections: `connection` (password / key login, auto-detect and its page limit, custom pages, SSH tunnels, self-signed certificates),
-`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect), `tools` (Files, Terminal, This computer shell), `themes` (theme picker, import, export, template, delete).
+`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect, Full screen, "+" address tab, remember site data), `tools` (Files, Terminal, This computer shell), `themes` (theme picker, import, export, template, delete).
 The app looks for it next to the `.exe` first, so the portable build can be changed without rebuilding; otherwise it uses the copy built in.
 The server identity check (host key) and "passwords are never stored" can't be turned off.

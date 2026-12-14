@@ -88,6 +88,19 @@ tabs:
   # closing the app (or when the connection drops).
   disconnect_button: true
 
+  # Show "Full screen" in the settings menu. It hides the tab bar so the current page
+  # fills the window; press Esc or click the thin strip at the top to leave.
+  fullscreen_button: true
+
+  # Show the "+" button at the end of the tab bar. It opens any web address you type in
+  # a new tab on THIS computer (not through the server), with its own address box.
+  new_tab_button: true
+
+  # Whether "Remember site data" is ticked by default when you open an address with the
+  # "+" tab (you can change it each time). Remembered cookies and logins stay on this
+  # computer so you stay signed in; otherwise they are forgotten when the app closes.
+  remember_site_data: true
+
 
 # ----------------------------------------------------------------------------
 #  TOOLS: the "Terminal" and "Files" tabs shown after connecting

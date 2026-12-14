@@ -53,7 +53,7 @@ const Tools = (() => {
 
   // ---- Dialog (the <dialog id="dialog"> in index.html) ----
 
-  function openDialog({ title, text, input, value, ok, danger }) {
+  function openDialog({ title, text, input, value, ok, danger, check }) {
     const dlg = document.getElementById('dialog');
     document.getElementById('dlg-title').textContent = title;
     document.getElementById('dlg-text').textContent = text || '';
@@ -61,13 +61,39 @@ const Tools = (() => {
     const field = document.getElementById('dlg-input');
     field.hidden = !input;
     field.value = value || '';
+    const checkRow = document.getElementById('dlg-check-row');
+    const checkBox = document.getElementById('dlg-check');
+    checkRow.hidden = !check;
+    const note = document.getElementById('dlg-note');
+    note.hidden = true;
+    note.textContent = '';
+    let timer = null;
+    field.oninput = check?.note
+      ? () => {
+          clearTimeout(timer);
+          timer = setTimeout(async () => {
+            note.textContent = (await check.note(field.value)) || '';
+            note.hidden = !note.textContent;
+          }, 250);
+        }
+      : null;
+    if (check) {
+      document.getElementById('dlg-check-text').textContent = check.text;
+      checkBox.checked = Boolean(check.value);
+    }
     const okBtn = document.getElementById('dlg-ok');
     okBtn.textContent = ok || 'OK';
     okBtn.classList.toggle('danger', Boolean(danger));
     return new Promise((resolve) => {
       dlg.addEventListener(
         'close',
-        () => resolve(dlg.returnValue === 'ok' ? (input ? field.value : true) : input ? null : false),
+        () => {
+          clearTimeout(timer);
+          field.oninput = null;
+          const accepted = dlg.returnValue === 'ok';
+          if (check && input) resolve(accepted ? { value: field.value, checked: checkBox.checked } : null);
+          else resolve(accepted ? (input ? field.value : true) : input ? null : false);
+        },
         { once: true },
       );
       dlg.returnValue = 'cancel';
@@ -83,6 +109,9 @@ const Tools = (() => {
 
   /** Ask for a line of text. Resolves to the text, or null if cancelled. */
   const ask = (title, text, value = '', ok = 'OK') => openDialog({ title, text, input: true, value, ok });
+  /** Ask for a line of text plus a tick box. Resolves to { value, checked }, or null if cancelled. */
+  const askCheck = (title, text, value, ok, checkText, checkValue, note) =>
+    openDialog({ title, text, input: true, value, ok, check: { text: checkText, value: checkValue, note } });
   /** Ask yes/no. Resolves to true or false. */
   const confirm = (title, text, ok = 'OK', danger = false) => openDialog({ title, text, ok, danger });
 
@@ -124,5 +153,5 @@ const Tools = (() => {
   const onProgress = (fn) => progressHandlers.push(fn);
   window.portal?.onProgress((info) => progressHandlers.forEach((fn) => fn(info)));
 
-  return { el, fmtSize, fmtTime, fmtMode, ask, confirm, register, show, hide, reset, onProgress, active: () => active };
+  return { el, fmtSize, fmtTime, fmtMode, ask, askCheck, confirm, register, show, hide, reset, onProgress, active: () => active };
 })();

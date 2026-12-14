@@ -66,7 +66,7 @@
 
         <div id="auth-password">
           <label>Password
-            <input id="password" type="password">
+            <div class="pw"><input id="password" type="password"><button type="button" class="pw-toggle" data-for="password" aria-pressed="false">Show</button></div>
           </label>
         </div>
 
@@ -78,7 +78,7 @@
             </div>
           </label>
           <label>Key passphrase (if it has one)
-            <input id="passphrase" type="password">
+            <div class="pw"><input id="passphrase" type="password"><button type="button" class="pw-toggle" data-for="passphrase" aria-pressed="false">Show</button></div>
           </label>
         </div>
 
@@ -105,19 +105,30 @@
 
   <header id="bar" hidden>
     <nav id="tabs"></nav>
+    <input id="local-url" hidden spellcheck="false" placeholder="Type an address and press Enter" aria-label="Address">
     <span id="host-label"></span>
-    <button id="reload-btn" type="button">Reload</button>
-    <button id="disconnect-btn" type="button">Disconnect</button>
+    <div id="cog-wrap">
+      <button id="cog-btn" type="button" title="Settings" aria-haspopup="true" aria-expanded="false">&#9881;</button>
+      <div id="cog-menu" hidden>
+        <button id="reload-btn" type="button">Reload page</button>
+        <button id="fullscreen-btn" type="button">Full screen</button>
+        <label id="cog-theme-label">Theme <select id="cog-theme"></select></label>
+        <button id="disconnect-btn" type="button">Disconnect</button>
+      </div>
+    </div>
   </header>
   <p id="empty-note" hidden>Connected, but no web pages are set up for this connection.<br>
     Disconnect and add one under "Web pages to open after connecting".</p>
 
+  <div id="fs-strip" hidden title="Click to leave full screen (or press Esc)"></div>
   <section id="tool-panel" hidden></section>
   <dialog id="dialog">
     <form method="dialog">
       <h3 id="dlg-title"></h3>
       <p id="dlg-text"></p>
       <input id="dlg-input" spellcheck="false">
+      <label id="dlg-check-row" class="check" hidden><input id="dlg-check" type="checkbox"> <span id="dlg-check-text"></span></label>
+      <p id="dlg-note" hidden></p>
       <div class="dlg-buttons">
         <button id="dlg-cancel" value="cancel" type="submit" formnovalidate>Cancel</button>
         <button id="dlg-ok" value="ok" type="submit">OK</button>
