@@ -3,6 +3,7 @@ node_modules/
 
 # Build output (recreate with: npm run dist)
 dist/
+functions/build-info.json
 
 # Logs
 *.log

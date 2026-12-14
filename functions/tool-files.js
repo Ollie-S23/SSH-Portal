@@ -102,6 +102,13 @@
         if (r.error) say(r.error, true);
         else refresh();
       },
+      async newFile() {
+        const name = await ask('New file', `Create an empty file in ${state.path}`, '', 'Create');
+        if (!name) return;
+        const r = await (isRemote ? window.portal.remoteMkfile(state.path, name) : window.portal.localMkfile(state.path, name));
+        if (r.error) say(r.error, true);
+        else refresh();
+      },
       async rename() {
         const [one] = selectedEntries();
         if (!one || state.selected.size !== 1) return say('Select one item to rename.', true);
@@ -131,6 +138,7 @@
       if (ev.key === 'Delete') actions.remove();
       else if (ev.key === 'F2') actions.rename();
       else if (ev.key === 'F5') panel.transfer(side);
+      else if (ev.key === 'F4' && ev.shiftKey) actions.newFile();
       else if (ev.key === 'F7') actions.newFolder();
       else if (ev.key === 'Backspace') navigate(state.parent);
       else if (ev.key === 'Enter') {
@@ -155,7 +163,7 @@
 
     const btn = (text, fn) => el('button', { type: 'button', text, on: { click: fn } });
     const toolbar = el('div', { class: 'fm-bar' }, drives, pathInput, btn('Up', () => navigate(state.parent)), btn('Refresh', refresh));
-    const edit = el('div', { class: 'fm-toolbar' }, btn('New folder', actions.newFolder), btn('Rename', actions.rename), btn('Delete', actions.remove));
+    const edit = el('div', { class: 'fm-toolbar' }, btn('New file', actions.newFile), btn('New folder', actions.newFolder), btn('Rename', actions.rename), btn('Delete', actions.remove));
     const box = el('div', { class: 'fm-side' }, el('div', { class: 'fm-title', text: title }), toolbar, edit, list, status, msg);
 
     if (!isRemote) {

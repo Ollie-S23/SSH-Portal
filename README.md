@@ -7,11 +7,19 @@ Small Electron app. Sign in to any SSH server, then open its web pages in tabs i
     npm install
     npm start
 
-## Build a single .exe (optional)
+## Build the app (optional)
 
     npm run dist
 
-The portable .exe appears in the `dist` folder.
+Two files appear in the `dist` folder: `SSH Portal Setup <version>.exe` installs the app (Start menu, Installed apps),
+and `SSH Portal <version>.exe` is portable and runs without installing.
+
+## Updating
+
+Click **Check for updates** at the bottom left of the launch screen. If the `main` branch on GitHub is newer, the app
+downloads it, builds it on your computer, installs it and reopens. This needs Windows and Node.js, and takes a few minutes.
+The portable version also updates to the installed app. Your own `config.yaml` is kept: it is copied to the app's data folder
+(`%APPDATA%`), and one placed next to the `.exe` still takes priority. If a build fails, see `update.log` in that folder.
 
 ## Folder layout
 
@@ -46,7 +54,7 @@ The portable .exe appears in the `dist` folder.
   - To make a built-in theme the default, move the `:root,` prefix in its file and change `DEFAULT_THEME`.
   - Checker code: `functions/themes.js`.
 - **Files tab**: after connecting, two panes like WinSCP: this computer on the left, the server on the right.
-  Browse (double-click to open a folder, type a path, Up, Refresh, drive list), make folders (F7), rename (F2),
+  Browse (double-click to open a folder, type a path, Up, Refresh, drive list), make folders (F7) and empty files (Shift+F4), rename (F2),
   delete (Delete key; local files go to the Recycle Bin / Trash), and copy files or whole folders between the two:
   select items and use "Upload →" or "← Download" (or drag across, or F5). It asks before replacing anything that already exists,
   shows progress, and can be cancelled. Needs SFTP on the server.
@@ -70,18 +78,53 @@ The portable .exe appears in the `dist` folder.
 
 ## References
 
-- https://www.electronjs.org/docs/latest/api/web-contents-view
-- https://www.electronjs.org/docs/latest/tutorial/security
-- https://github.com/mscdex/ssh2
-- https://www.electron.build/
-- https://xtermjs.org/
-- https://github.com/homebridge/node-pty-prebuilt-multiarch
+**SSH connection, tunnels and auto-detect** (`ssh.js`, `tunnel.js`, `discover.js`)
+- ssh2 (SSH client for Node: shell, SFTP, `forwardOut`): https://github.com/mscdex/ssh2
+- SSH protocol, RFC 4251 (architecture): https://www.rfc-editor.org/rfc/rfc4251
+- RFC 4252 (authentication: password, public key): https://www.rfc-editor.org/rfc/rfc4252
+- RFC 4253 (transport, host keys and fingerprints): https://www.rfc-editor.org/rfc/rfc4253
+- RFC 4254 (channels: shell, port forwarding): https://www.rfc-editor.org/rfc/rfc4254
+- Node.js `net` and `tls` (port probing, certificate checks): https://nodejs.org/api/net.html, https://nodejs.org/api/tls.html
+
+**Terminal tab** (`tool-terminal.js`, `localterm.js`)
+- xterm.js (terminal screen): https://xtermjs.org/ , addon guide: https://xtermjs.org/docs/guides/using-addons , fit addon: https://xtermjs.org/docs/api/addons/fit
+- node-pty prebuilt (local shell): https://github.com/homebridge/node-pty-prebuilt-multiarch
+- Pseudo-terminals on Linux/Mac: https://man7.org/linux/man-pages/man7/pty.7.html
+- Pseudo-terminals on Windows (ConPTY): https://devblogs.microsoft.com/commandline/windows-command-line-introducing-the-windows-pseudo-console-conpty/
+- PuTTY user manual (look and feel only): https://www.chiark.greenend.org.uk/~sgtatham/putty/docs.html
+
+**Files tab** (`sftp.js`, `tool-files.js`)
+- SFTP protocol drafts (v3 is what OpenSSH speaks): https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02 , latest draft: https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-13
+- SFTP overview: https://en.wikipedia.org/wiki/SSH_File_Transfer_Protocol
+- WinSCP Commander interface (two panes, F5/F7/F2; look and feel only): https://winscp.net/eng/docs/ui_commander , shortcuts: https://winscp.net/eng/docs/ui_commander_key , file panels: https://winscp.net/eng/docs/ui_file_panel
+- Electron `shell.trashItem` (local deletes go to the Recycle Bin / Trash): https://www.electronjs.org/docs/latest/api/shell
+
+**Electron app structure** (`main.js`, `preload.js`, `renderer.js`)
+- WebContentsView (the server's pages and address tabs): https://www.electronjs.org/docs/latest/api/web-contents-view
+- BrowserWindow (full screen, bounds): https://www.electronjs.org/docs/latest/api/browser-window
+- ipcMain / ipcRenderer (`window.portal` calls): https://www.electronjs.org/docs/latest/api/ipc-main
+- contextBridge and context isolation: https://www.electronjs.org/docs/latest/api/context-bridge , https://www.electronjs.org/docs/latest/tutorial/context-isolation
+- Process sandbox and security checklist: https://www.electronjs.org/docs/latest/tutorial/security
+- Sessions and partitions (address tabs: remembered vs forgotten site data): https://www.electronjs.org/docs/latest/api/session
+- App events, including `certificate-error`: https://www.electronjs.org/docs/latest/api/app
+- Clipboard (terminal copy / paste): https://www.electronjs.org/docs/latest/api/clipboard
+- Dialogs (open / save pickers): https://www.electronjs.org/docs/latest/api/dialog
+
+**Config, themes and screens** (`config.js`, `themes.js`, `style/`)
+- YAML 1.2 (the `config.yaml` format): https://yaml.org/spec/1.2.2/
+- CSS custom properties (theme colours): https://developer.mozilla.org/en-US/docs/Web/CSS/Using_CSS_custom_properties
+- `<dialog>` element (prompts and the Remember site data box): https://developer.mozilla.org/en-US/docs/Web/HTML/Element/dialog
+- Content Security Policy: https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP
+- Node.js `fs` and `path` (saved connections, theme files): https://nodejs.org/api/fs.html , https://nodejs.org/api/path.html
+
+**Packaging**
+- electron-builder (`npm run dist`, portable `.exe`, `asarUnpack` for node-pty): https://www.electron.build/
 
 ## Turning features on and off (config.yaml)
 
 `config.yaml` lists every feature with a comment. Change `true` to `false` to turn one off, or comment the line out
 (`#`) to use its default (on). Close and reopen the app to apply. Switched-off features are hidden and also refused by the program.
 Sections: `connection` (password / key login, auto-detect and its page limit, custom pages, SSH tunnels, self-signed certificates),
-`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect, Full screen, "+" address tab, remember site data), `tools` (Files, Terminal, This computer shell), `themes` (theme picker, import, export, template, delete).
+`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect, Full screen, "+" address tab, remember site data), `tools` (Files, Terminal, This computer shell), `themes` (theme picker, import, export, template, delete), `updates` (Check for updates button).
 The app looks for it next to the `.exe` first, so the portable build can be changed without rebuilding; otherwise it uses the copy built in.
 The server identity check (host key) and "passwords are never stored" can't be turned off.

@@ -76,6 +76,7 @@ body {
 #new-btn { width: 100%; }
 
 #theme-box { margin-top: auto; padding-top: 20px; }
+#theme-box[hidden] + #update-box { margin-top: auto; }
 
 .item {
   flex: 1;
@@ -244,7 +245,11 @@ legend {
 }
 #theme-actions button { padding: 5px 6px; font-size: 12px; }
 
-#theme-msg {
+#update-box { padding-top: 12px; }
+#update-btn { width: 100%; }
+
+#theme-msg,
+#update-msg {
   margin: 8px 0 0;
   max-height: 150px;
   overflow-y: auto;
@@ -253,7 +258,8 @@ legend {
   white-space: pre-wrap;
   color: var(--muted);
 }
-#theme-msg.error { color: var(--danger); }
+#theme-msg.error,
+#update-msg.error { color: var(--danger); }
 
 
 /* ---- Terminal tab ---- */

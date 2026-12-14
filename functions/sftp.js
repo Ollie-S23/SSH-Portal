@@ -67,6 +67,12 @@ class Remote {
     return call(`Can't create folder ${p}`, (cb) => this.sftp.mkdir(p, cb));
   }
 
+  /** Create a new empty file. Fails if something with that name already exists. */
+  async createFile(p) {
+    const handle = await call(`Can't create file ${posix.basename(p)}`, (cb) => this.sftp.open(p, 'wx', cb));
+    await call(`Can't create file ${posix.basename(p)}`, (cb) => this.sftp.close(handle, cb));
+  }
+
   async mkdirp(p) {
     if (await this.statOrNull(p)) return;
     await this.mkdirp(posix.dirname(p));

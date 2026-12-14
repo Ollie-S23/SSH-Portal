@@ -6,12 +6,14 @@ const { app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, clipboard }
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
+const { spawn } = require('child_process');
 const { openSsh } = require('./ssh');
 const { openTunnel } = require('./tunnel');
 const { discover } = require('./discover');
 const localTerm = require('./localterm');
 const { Remote } = require('./sftp');
 const themesLib = require('./themes');
+const updater = require('./updater');
 const { loadConfig } = require('./config');
 const { createStore, upsertConnection, cleanPages } = require('./store');
 
@@ -38,6 +40,8 @@ let session = null;
 // without rebuilding), then in the project folder or inside the packaged app.
 const config = loadConfig([
   ...(app.isPackaged ? [path.join(process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath), 'config.yaml')] : []),
+  // a copy kept by the updater, because installing a new version clears the folder the .exe is in
+  ...(app.isPackaged ? [path.join(app.getPath('userData'), 'config.yaml')] : []),
   path.join(__dirname, '..', 'config.yaml'),
 ]);
 const F = config.features;
@@ -665,6 +669,17 @@ ipcMain.handle('local-mkdir', (_e, dir, name) => {
   }
 });
 
+ipcMain.handle('local-mkfile', (_e, dir, name) => {
+  if (!filesOn()) return { error: OFF_TOOL };
+  try {
+    if (!str(dir) || !str(name, 255) || /[\\/]/.test(name)) return { error: 'Enter a file name without slashes.' };
+    fs.writeFileSync(path.join(dir, name), '', { flag: 'wx' }); // wx: never overwrite an existing file
+    return { ok: true };
+  } catch (err) {
+    return { error: err.code === 'EEXIST' ? `${name} already exists.` : err.message };
+  }
+});
+
 ipcMain.handle('local-rename', (_e, from, newName) => {
   if (!filesOn()) return { error: OFF_TOOL };
   try {
@@ -700,6 +715,15 @@ tool('remote-list', filesOn, async (d) => {
 tool('remote-mkdir', filesOn, async (d) => {
   if (!str(d.dir) || !str(d.name, 255) || d.name.includes('/')) return { error: 'Enter a folder name without slashes.' };
   await (await getRemote()).mkdir(`${d.dir.replace(/\/$/, '')}/${d.name}`);
+  return { ok: true };
+});
+
+tool('remote-mkfile', filesOn, async (d) => {
+  if (!str(d.dir) || !str(d.name, 255) || d.name.includes('/')) return { error: 'Enter a file name without slashes.' };
+  const remote = await getRemote();
+  const target = `${d.dir.replace(/\/$/, '')}/${d.name}`;
+  if (await remote.statOrNull(target)) return { error: `${d.name} already exists.` };
+  await remote.createFile(target);
   return { ok: true };
 });
 
@@ -840,6 +864,80 @@ ipcMain.handle('clipboard-write', (_e, text) => {
   if (typeof text === 'string' && text.length <= 5_000_000) clipboard.writeText(text);
 });
 ipcMain.handle('clipboard-read', () => clipboard.readText());
+
+// ---- Updates: the "Check for updates" button. The work is done in updater.js. ----
+
+let updating = false;
+
+async function updateApp() {
+  const status = (text) => win?.webContents.send('update-status', text);
+  const found = await updater.check(app.isPackaged);
+  if (found.state === 'current') return { message: 'You have the latest version.' };
+
+  const notes = [];
+  if (found.state === 'unknown') notes.push("This copy can't be compared with GitHub, so the version there may not be newer.");
+  else notes.push(`What's new:\n${found.changes.slice(0, 8).map((c) => `- ${c.slice(0, 120)}`).join('\n')}`);
+  if (found.dirty) notes.push('This copy has changes that are not on GitHub. The updated app will not include them.');
+  notes.push('The update is built on this computer, which takes a few minutes. SSH Portal is then installed and reopened.');
+  const answer = await dialog.showMessageBox(win, {
+    type: 'question',
+    buttons: ['Update', 'Cancel'],
+    defaultId: 0,
+    cancelId: 1,
+    message: found.state === 'unknown' ? 'Install the version on GitHub?' : 'An update is available',
+    detail: notes.join('\n\n'),
+  });
+  if (answer.response !== 0) return { message: 'Update cancelled.' };
+
+  const installer = await updater.build({
+    sha: found.latest,
+    tempDir: app.getPath('temp'),
+    log: path.join(app.getPath('userData'), 'update.log'),
+    onStatus: status,
+  });
+
+  if (session) {
+    // someone connected while it was building
+    const ready = await dialog.showMessageBox(win, {
+      type: 'question',
+      buttons: ['Disconnect and install', 'Not now'],
+      defaultId: 1,
+      cancelId: 1,
+      message: 'The update is ready',
+      detail: 'Installing it closes your connection, including any terminals and file copies.',
+    });
+    if (ready.response !== 0) return { message: 'Update not installed.' };
+  }
+
+  if (app.isPackaged && config.source && !config.source.startsWith(app.getAppPath())) {
+    const keep = path.join(app.getPath('userData'), 'config.yaml');
+    if (path.resolve(config.source) !== path.resolve(keep)) fs.copyFileSync(config.source, keep);
+  }
+  status('Installing…');
+  await new Promise((resolve, reject) => {
+    const p = spawn(installer, [], { detached: true, stdio: 'ignore' });
+    p.once('error', reject);
+    p.once('spawn', resolve);
+    p.unref();
+  });
+  app.quit(); // the installer replaces the app, then opens the new version
+  return { message: 'Installing…' };
+}
+
+ipcMain.handle('update-app', async () => {
+  if (!F.updates.update_button) return { error: OFF };
+  if (process.platform !== 'win32') return { error: 'Updating from the app only works on Windows.' };
+  if (updating) return { error: 'An update is already running.' };
+  updating = true;
+  try {
+    return await updateApp();
+  } catch (err) {
+    return { error: err.message };
+  } finally {
+    updating = false;
+  }
+});
+app.on('will-quit', () => updater.cancel());
 
 function createWindow() {
   win = new BrowserWindow({

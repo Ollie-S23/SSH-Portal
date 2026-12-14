@@ -1,0 +1,9 @@
+// stamp.js: runs before "npm run dist". Notes which commit is being built, so that the finished
+// app's "Check for updates" button can tell whether GitHub has something newer.
+
+const fs = require('fs');
+const { INFO_FILE, gitInfo } = require('./updater');
+
+gitInfo()
+  .catch(() => ({ commit: null, dirty: false })) // not a git folder: the button will say it can't compare
+  .then((info) => fs.writeFileSync(INFO_FILE, JSON.stringify(info)));

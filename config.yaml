@@ -141,3 +141,13 @@ themes:
 
   # Allow Delete (removes an imported theme; built-in ones can't be deleted).
   delete: true
+
+
+# ----------------------------------------------------------------------------
+#  UPDATES: the "Check for updates" button at the bottom left
+# ----------------------------------------------------------------------------
+updates:
+  # Show the button. It compares the app with the main branch on GitHub and, if
+  # you agree, builds and installs the newest version. Needs Node.js (Windows only).
+  # Nothing is checked or downloaded until you click it.
+  update_button: true

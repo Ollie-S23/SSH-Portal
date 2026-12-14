@@ -5,11 +5,14 @@
   "main": "functions/main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable"
+    "predist": "node functions/stamp.js",
+    "dist": "electron-builder --win nsis portable",
+    "dist:installer": "electron-builder --win nsis"
   },
   "build": {
     "appId": "local.ssh.portal",
     "productName": "SSH Portal",
+    "npmRebuild": false,
     "files": [
       "functions/**/*",
       "style/**/*",

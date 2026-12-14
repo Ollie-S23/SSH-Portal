@@ -41,6 +41,9 @@ const SCHEMA = {
     template: { type: 'boolean', default: true },
     delete: { type: 'boolean', default: true },
   },
+  updates: {
+    update_button: { type: 'boolean', default: true },
+  },
 };
 
 /** @returns {Record<string, Record<string, boolean|number>>} a fresh copy of the default settings */

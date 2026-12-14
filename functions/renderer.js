@@ -179,6 +179,7 @@ function applyConfig() {
   $('fullscreen-btn').hidden = !tabCfg.fullscreen_button;
   $('cog-wrap').hidden = !(tabCfg.reload_button || tabCfg.disconnect_button || tabCfg.fullscreen_button || themeCfg.theme_picker);
   $('theme-box').hidden = !themeCfg.theme_picker;
+  $('update-box').hidden = !features.updates.update_button;
   $('theme-import').hidden = !themeCfg.import;
   $('theme-export').hidden = !themeCfg.export;
   $('theme-template').hidden = !themeCfg.template;
@@ -431,6 +432,22 @@ $('theme-delete').addEventListener('click', async () => {
   await refreshThemes(DEFAULT_THEME);
   themeMessage(`Removed "${name}". Switched back to the default theme.`);
 });
+
+// ---- Updates -------------------------------------------------------------
+
+function updateMessage(text, isError = false) {
+  $('update-msg').textContent = text;
+  $('update-msg').className = isError ? 'error' : '';
+}
+window.portal.onUpdateStatus((text) => updateMessage(text));
+$('update-btn').addEventListener('click', async () => {
+  $('update-btn').disabled = true;
+  updateMessage('Checking GitHub…');
+  const result = await window.portal.updateApp();
+  updateMessage(result.error || result.message, Boolean(result.error));
+  $('update-btn').disabled = false;
+});
+
 $('auth-type').addEventListener('change', updateAuthFields);
 $('new-btn').addEventListener('click', () => fillForm());
 $('add-page').addEventListener('click', () => addPageRow());
