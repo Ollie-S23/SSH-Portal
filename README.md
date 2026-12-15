@@ -135,5 +135,3 @@ Sections: `connection` (password / key login, auto-detect and its page limit, cu
 `saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect, Full screen, "+" address tab, remember site data), `tools` (Files, Terminal, This computer shell), `themes` (theme picker, import, export, template, delete), `updates` (Check for updates button).
 The app looks for it next to the `.exe` first, so the portable build can be changed without rebuilding; otherwise it uses the copy built in.
 The server identity check (host key) and "passwords are never stored" can't be turned off.
-
-commit test message - delete afterwards
