@@ -56,7 +56,7 @@ The portable version also updates to the installed app. Your own `config.yaml` i
 - **Files tab**: after connecting, two panes like WinSCP: this computer on the left, the server on the right.
   Browse (double-click to open a folder, type a path, Up, Refresh, drive list), make folders (F7) and empty files (Shift+F4), rename (F2),
   delete (Delete key; local files go to the Recycle Bin / Trash), and copy files or whole folders between the two:
-  select items and use "Upload →" or "← Download" (or drag across, or F5). It asks before replacing anything that already exists,
+  select items and use "Upload →" or "← Download" (or drag across, or F5). Drag items onto a folder (or onto `..`) in the same list to move them into it; nothing is overwritten. It asks before replacing anything that already exists,
   shows progress, and can be cancelled. Needs SFTP on the server.
   - **Drag in from other apps**: drop files or folders from File Explorer, the desktop or another program onto either side.
     They are copied into the folder open there (the originals stay where they are), and it asks before replacing anything.

@@ -1,5 +1,5 @@
 // tool-files.js: the "Files" tab. Two folders side by side: this computer on the left, the server on the right.
-// Browse, sort, filter, search, make folders, rename, delete, and copy files or whole folders between them (buttons, F5, or drag and drop).
+// Browse, sort, filter, search, make files and folders, rename, delete, move items into a folder (drag onto it), and copy files or whole folders between the two sides (buttons, F5, or drag and drop).
 // Talks to main.js through window.portal.
 
 (() => {
@@ -176,6 +176,7 @@
       renderHeader();
       const up = el('div', { class: 'fm-row' }, ...cols('folder', { class: 'dir', text: '..' }, '', '', '', ''));
       up.addEventListener('dblclick', () => navigate(state.parent));
+      dropTarget(up, () => state.parent, 'the parent folder', () => !state.path || state.parent === state.path);
       const items = rows.map((e, index) => {
         const row = el(
           'div',
@@ -197,6 +198,7 @@
           render();
         });
         row.addEventListener('dblclick', () => e.isDir && navigate(join(e.name)));
+        if (e.isDir) dropTarget(row, () => join(e.name), `${e.name}/`, () => state.selected.has(e.name) && state.selected.size === 1);
         row.addEventListener('dragstart', (ev) => {
           if (!state.selected.has(e.name)) {
             state.selected = new Set([e.name]);
@@ -204,7 +206,7 @@
           }
           dragFrom = side;
           ev.dataTransfer.setData('text/plain', `sshportal-${side}`);
-          ev.dataTransfer.effectAllowed = 'copy';
+          ev.dataTransfer.effectAllowed = 'copyMove';
         });
         row.addEventListener('dragend', () => {
           dragFrom = null;
@@ -219,6 +221,34 @@
       list.scrollTop = scroll;
       const picked = selectedEntries();
       status.textContent = state.loaded ? `${picked.length} of ${rows.length} selected${picked.length ? `, ${fmtSize(picked.filter((e) => !e.isDir).reduce((n, e) => n + e.size, 0))}` : ''}${rows.length < state.entries.length ? ` (${state.entries.length - rows.length} hidden)` : ''}` : '';
+    }
+
+    /** Move the selected items into a folder on this same side (they are dragged onto it). */
+    async function moveInto(destPath, destName) {
+      const paths = selectedEntries().map((e) => join(e.name)).filter((p) => p !== destPath);
+      if (!paths.length) return;
+      const r = await (isRemote ? window.portal.remoteMove(paths, destPath) : window.portal.localMove(paths, destPath));
+      if (r.error) return say(r.error, true);
+      await refresh();
+      if (r.skipped.length) say(`${r.moved ? `Moved ${r.moved}. ` : ''}Not moved: ${r.skipped.join('; ')}`, true);
+      else if (r.moved) say(`Moved ${r.moved} item${r.moved === 1 ? '' : 's'} into ${destName}.`);
+    }
+    /** Make a row a drop target for items dragged from this same side. */
+    function dropTarget(row, destPath, destName, blocked) {
+      row.addEventListener('dragover', (ev) => {
+        if (dragFrom !== side || blocked()) return;
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = 'move';
+        row.classList.add('drop-target');
+      });
+      row.addEventListener('dragleave', () => row.classList.remove('drop-target'));
+      row.addEventListener('drop', (ev) => {
+        row.classList.remove('drop-target');
+        if (dragFrom !== side || blocked()) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        moveInto(destPath(), destName);
+      });
     }
 
     const actions = {

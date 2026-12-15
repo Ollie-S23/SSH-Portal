@@ -693,6 +693,33 @@ ipcMain.handle('local-rename', (_e, from, newName) => {
   }
 });
 
+// Move files and folders into another folder on this computer (drag onto a folder). Never overwrites.
+ipcMain.handle('local-move', (_e, paths, destDir) => {
+  if (!filesOn()) return { error: OFF_TOOL };
+  if (!Array.isArray(paths) || !str(destDir)) return { error: 'Nothing to move.' };
+  const dest = path.resolve(destDir);
+  let moved = 0;
+  const skipped = [];
+  for (const p of paths.slice(0, 1000)) {
+    if (!str(p)) continue;
+    const from = path.resolve(p);
+    const name = path.basename(from);
+    const to = path.join(dest, name);
+    try {
+      if (from === to) continue; // already in that folder
+      if (dest === from || dest.startsWith(from + path.sep)) skipped.push(`${name}: can't move a folder into itself`);
+      else if (fs.existsSync(to)) skipped.push(`${name}: already exists there`);
+      else {
+        fs.renameSync(from, to);
+        moved++;
+      }
+    } catch (err) {
+      skipped.push(`${name}: ${err.code === 'EXDEV' ? "can't move between drives, copy it instead" : err.message}`);
+    }
+  }
+  return { ok: true, moved, skipped };
+});
+
 // Local files go to the Recycle Bin / Trash, so a slip can be undone.
 ipcMain.handle('local-delete', async (_e, paths) => {
   if (!filesOn()) return { error: OFF_TOOL };
@@ -734,6 +761,32 @@ tool('remote-rename', filesOn, async (d) => {
   if (await remote.statOrNull(to)) return { error: `${d.newName} already exists.` };
   await remote.rename(d.from, to);
   return { ok: true };
+});
+
+// Move files and folders into another folder on the server (drag onto a folder). Never overwrites.
+tool('remote-move', filesOn, async (d) => {
+  if (!Array.isArray(d.paths) || !str(d.destDir)) return { error: 'Nothing to move.' };
+  const remote = await getRemote();
+  const dest = d.destDir.replace(/\/+$/, '') || '/';
+  let moved = 0;
+  const skipped = [];
+  for (const from of d.paths.slice(0, 1000)) {
+    if (!str(from)) continue;
+    const name = from.slice(from.lastIndexOf('/') + 1);
+    const to = `${dest === '/' ? '' : dest}/${name}`;
+    try {
+      if (from === to) continue; // already in that folder
+      if (dest === from || dest.startsWith(`${from}/`)) skipped.push(`${name}: can't move a folder into itself`);
+      else if (await remote.statOrNull(to)) skipped.push(`${name}: already exists there`);
+      else {
+        await remote.rename(from, to);
+        moved++;
+      }
+    } catch (err) {
+      skipped.push(`${name}: ${err.message}`);
+    }
+  }
+  return { ok: true, moved, skipped };
 });
 
 tool('remote-delete', filesOn, async (d) => {

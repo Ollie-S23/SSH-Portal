@@ -321,6 +321,7 @@ legend {
 .fm-row > span { overflow: hidden; text-overflow: ellipsis; }
 .fm-row .num { text-align: right; }
 .fm-row:hover:not(.fm-header) { background: var(--btn-bg); }
+.fm-row.drop-target { outline: 1px solid var(--accent); outline-offset: -1px; background: var(--btn-bg); }
 .fm-row.selected { background: var(--tab-active-bg); color: var(--tab-active-text); }
 .fm-header { position: sticky; top: 0; background: var(--sidebar-bg); color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--list-border); }
 .fm-sort { min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; color: inherit; background: none; border: 0; }
