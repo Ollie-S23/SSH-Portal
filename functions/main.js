@@ -750,23 +750,24 @@ tool('transfer-conflicts', filesOn, async (d) => {
     const there = new Set((await (await getRemote()).list(d.destDir)).map((e) => e.name));
     return { conflicts: names.filter((n) => there.has(n)) };
   }
-  const there = new Set(fs.readdirSync(d.destDir));
-  return { conflicts: names.filter((n) => there.has(n)) };
+  const fold = (n) => (process.platform === 'win32' ? n.toLowerCase() : n); // Windows ignores capitals in names
+  const there = new Set(fs.readdirSync(d.destDir).map(fold));
+  return { conflicts: names.filter((n) => there.has(fold(n))) };
 });
 
-/** Copy files or folders: direction 'up' (this computer to the server) or 'down'. */
+/** Copy files or folders: direction 'up' (this computer to the server), 'down', or 'local' (dropped from another app onto this computer's side). */
 tool('transfer', filesOn, async (d) => {
   if (session.op) return { error: 'A copy is already running. Wait for it or cancel it.' };
   const items = (Array.isArray(d.items) ? d.items : []).filter((p) => str(p)).slice(0, 1000);
   const destDir = str(d.destDir);
-  if (!items.length || !destDir || !['up', 'down'].includes(d.direction)) return { error: 'Choose something to copy first.' };
-  const remote = await getRemote();
+  if (!items.length || !destDir || !['up', 'down', 'local'].includes(d.direction)) return { error: 'Choose something to copy first.' };
+  const remote = d.direction === 'local' ? null : await getRemote();
   const ctl = new AbortController();
   session.op = ctl;
   const mine = session;
   try {
     let total = 0;
-    for (const p of items) total += d.direction === 'up' ? Remote.localSize(p) : await remote.size(p);
+    for (const p of items) total += d.direction === 'down' ? await remote.size(p) : Remote.localSize(p);
     let done = 0;
     let last = 0;
     let current = '';
@@ -789,7 +790,8 @@ tool('transfer', filesOn, async (d) => {
     };
     for (const p of items) {
       if (d.direction === 'up') await remote.upload(p, destDir, opts);
-      else await remote.download(p, destDir, opts);
+      else if (d.direction === 'down') await remote.download(p, destDir, opts);
+      else await Remote.copyLocal(p, destDir, opts);
     }
     send(true);
     return { ok: true, bytes: done };

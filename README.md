@@ -58,6 +58,13 @@ The portable version also updates to the installed app. Your own `config.yaml` i
   delete (Delete key; local files go to the Recycle Bin / Trash), and copy files or whole folders between the two:
   select items and use "Upload →" or "← Download" (or drag across, or F5). It asks before replacing anything that already exists,
   shows progress, and can be cancelled. Needs SFTP on the server.
+  - **Drag in from other apps**: drop files or folders from File Explorer, the desktop or another program onto either side.
+    They are copied into the folder open there (the originals stay where they are), and it asks before replacing anything.
+  - **Sort**: click Name, Type, Size, Modified or Permissions; click again to reverse. Folders stay on top. The order is remembered.
+  - **Filter**: the drop-down shows only folders, files, or one kind of file (images, documents, code and so on).
+  - **Search** (Ctrl+F): finds names in the open folder, best match first, even with skipped letters or small typos
+    (`cfgyml` or `confg` finds `config.yaml`). It doesn't look inside subfolders. Esc shows everything again.
+  - Anything hidden by a search or filter is unselected, so it can't be deleted or copied by accident.
 - **Terminal tab**: after connecting, a tab with command-line sessions, like PuTTY. "+ Server" opens a shell on the server
   over the same SSH login; "+ This computer" opens a shell on your own computer (PowerShell on Windows, your login shell on Mac/Linux).
   Open up to 12, switch between them with the small tabs, close one with its ×. Tab completion works.
@@ -93,7 +100,7 @@ The portable version also updates to the installed app. Your own `config.yaml` i
 - Pseudo-terminals on Windows (ConPTY): https://devblogs.microsoft.com/commandline/windows-command-line-introducing-the-windows-pseudo-console-conpty/
 - PuTTY user manual (look and feel only): https://www.chiark.greenend.org.uk/~sgtatham/putty/docs.html
 
-**Files tab** (`sftp.js`, `tool-files.js`)
+**Files tab** (`sftp.js`, `tool-files.js`, `fuzzy.js`)
 - SFTP protocol drafts (v3 is what OpenSSH speaks): https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02 , latest draft: https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-13
 - SFTP overview: https://en.wikipedia.org/wiki/SSH_File_Transfer_Protocol
 - WinSCP Commander interface (two panes, F5/F7/F2; look and feel only): https://winscp.net/eng/docs/ui_commander , shortcuts: https://winscp.net/eng/docs/ui_commander_key , file panels: https://winscp.net/eng/docs/ui_file_panel

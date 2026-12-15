@@ -150,6 +150,15 @@ const Tools = (() => {
     for (const tool of registry.values()) tool.reset?.(context);
   }
 
+  // A file dropped outside the Files panes would make the window open that file instead of the app, so ignore it.
+  for (const type of ['dragover', 'drop']) {
+    window.addEventListener(type, (ev) => {
+      if (ev.defaultPrevented || !ev.dataTransfer?.types.includes('Files')) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'none';
+    });
+  }
+
   const onProgress = (fn) => progressHandlers.push(fn);
   window.portal?.onProgress((info) => progressHandlers.forEach((fn) => fn(info)));
 

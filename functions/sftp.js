@@ -3,6 +3,7 @@
 // Electron-free so it can be tested on its own. Reference: https://github.com/mscdex/ssh2#sftp-methods
 
 const fs = require('fs');
+const { pipeline } = require('stream/promises');
 const path = require('path');
 const posix = path.posix;
 
@@ -106,6 +107,31 @@ class Remote {
     const st = fs.statSync(p);
     if (!st.isDirectory()) return st.size;
     return fs.readdirSync(p).reduce((n, name) => n + Remote.localSize(path.join(p, name)), 0);
+  }
+
+  /** Copy one local file or folder into another local folder. A half-copied file is removed. */
+  static async copyLocal(from, localDir, { signal, onBytes, onFile } = {}) {
+    const name = path.basename(from);
+    const target = path.join(localDir, name);
+    if (fs.statSync(from).isDirectory()) {
+      const inside = path.relative(fs.realpathSync.native(from), fs.realpathSync.native(localDir));
+      if (inside === '' || (inside.split(path.sep)[0] !== '..' && !path.isAbsolute(inside))) throw new Error(`Can't copy the folder ${name} into itself.`);
+      fs.mkdirSync(target, { recursive: true });
+      for (const child of fs.readdirSync(from)) await Remote.copyLocal(path.join(from, child), target, { signal, onBytes, onFile });
+      return;
+    }
+    if (signal?.aborted) throw new Error('Cancelled');
+    onFile?.(name);
+    const temp = `${target}.part-${process.pid}`;
+    try {
+      const input = fs.createReadStream(from);
+      input.on('data', (c) => onBytes?.(c.length));
+      await pipeline(input, fs.createWriteStream(temp), { signal });
+      fs.renameSync(temp, target);
+    } catch (e) {
+      fs.rmSync(temp, { force: true });
+      throw signal?.aborted ? new Error('Cancelled') : fail(`Can't copy ${name}`, e);
+    }
   }
 
   /** Copy one local file or folder into a server folder. */

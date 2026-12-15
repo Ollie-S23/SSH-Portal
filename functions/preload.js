@@ -1,7 +1,7 @@
 // preload.js: a small safe bridge between the app screen (renderer.js) and main.js.
 // It exposes only the listed actions to the screen as window.portal.
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('portal', {
   getState: () => ipcRenderer.invoke('get-state'),
@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('portal', {
   remoteDelete: (paths) => ipcRenderer.invoke('remote-delete', { paths }),
   transferConflicts: (direction, destDir, names) => ipcRenderer.invoke('transfer-conflicts', { direction, destDir, names }),
   transfer: (direction, items, destDir) => ipcRenderer.invoke('transfer', { direction, items, destDir }),
+  pathForFile: (file) => webUtils.getPathForFile(file), // where a file dropped from another app is kept ('' if it has no file)
   cancelTransfer: () => ipcRenderer.invoke('cancel-transfer'),
   onProgress: (callback) => ipcRenderer.on('progress', (_event, info) => callback(info)),
   termOpen: (id, kind, cols, rows) => ipcRenderer.invoke('term-open', { id, kind, cols, rows }),
