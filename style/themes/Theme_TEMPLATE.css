@@ -5,13 +5,20 @@
    FILE NAME FORMAT (required)
 
        Theme_<Name>.css
+       Theme_<Name>_futuristic.css     (optional ending, for a glowing neon style)
+       Theme_<Name>_basic.css          (optional ending, for a plain style)
 
      - <Name> uses letters, numbers and hyphens only. No spaces or underscores.
-       1 to 24 characters.
+       1 to 24 characters. The only underscore allowed is the one before futuristic or basic.
      - Examples:  Theme_Ocean.css   Theme_Solar-Dark.css   Theme_Night2.css
-     - The name must be unique. Names are not case sensitive, so Theme_Ocean.css and
-       Theme_OCEAN.css count as the same name, and so do the built-in names (Blue, Red,
-       Green, White, Black). "TEMPLATE" is reserved.
+                  Theme_Orange_futuristic.css   Theme_Orange_basic.css
+     - The id must be unique. Ids are not case sensitive, so Theme_Ocean.css and
+       Theme_OCEAN.css count as the same, and so do the built-in ids (blue, red, green,
+       white, black). "TEMPLATE" is reserved.
+     - With a _futuristic or _basic ending, the id may be the plain name or the name plus the
+       ending, so Theme_Orange_futuristic.css and Theme_Orange_basic.css can both be imported
+       by using orange-futuristic and orange-basic. Use the plain name only for the first
+       theme with that name.
 
    HOW TO MAKE YOUR OWN THEME
 
@@ -19,6 +26,7 @@
      2. In the rule below, the selector says  :root[data-theme="..."]  with the word template
         inside the quotes. Change that word to your name in lowercase. It must match the file
         name:  Theme_Ocean.css  ->  the word becomes ocean
+        With an ending:  Theme_Ocean_basic.css  ->  ocean or ocean-basic
      3. Change --theme-name to the name you want in the Theme dropdown.
      4. Change the colours and values you like. The comment above each setting says what it does.
      5. In SSH Portal, choose  Theme > Import...  and pick your file.

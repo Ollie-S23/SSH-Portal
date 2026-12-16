@@ -5,10 +5,13 @@
 const fs = require('fs');
 const path = require('path');
 
-// File name format: Theme_<Name>.css where <Name> is letters, numbers and hyphens (1-24 characters).
-// The built-in files also end in _futuristic or _basic. That suffix is not part of the theme id.
-const FILE_RE = /^Theme_([A-Za-z0-9-]{1,24})(?:_(?:futuristic|basic))?\.css$/;
-const ID_PATTERN = '[a-z0-9-]{1,24}';
+// File name format: Theme_<Name>.css, Theme_<Name>_futuristic.css or Theme_<Name>_basic.css, where <Name> is
+// letters, numbers and hyphens (1-24 characters). The id in the rule (data-theme="...") is the name in lowercase.
+// A file ending in _futuristic or _basic may also use "<name>-futuristic" or "<name>-basic" as its id, so a
+// futuristic and a basic theme in the same colour (Theme_Orange_futuristic.css and Theme_Orange_basic.css)
+// can both be imported. The built-in files use the short id (blue, red, green, white, black).
+const FILE_RE = /^Theme_([A-Za-z0-9-]{1,24})(?:_(futuristic|basic))?\.css$/;
+const ID_PATTERN = '[a-z0-9-]{1,35}'; // a 24 character name plus "-futuristic"
 const SELECTOR_RE = new RegExp(`^:root\\[data-theme="(${ID_PATTERN})"\\]$`);
 // Built-in theme files may also start with ":root," so that one of them is the fallback default.
 const DEFAULT_SELECTOR_RE = new RegExp(`^:root\\s*,\\s*:root\\[data-theme="(${ID_PATTERN})"\\]$`);
@@ -60,6 +63,17 @@ function stripComments(text, errors) {
   return out;
 }
 
+/**
+ * The ids a theme file may use in its rule, from the parts of its file name.
+ * @param {string} name - the <Name> part of the file name
+ * @param {string|undefined} ending - "futuristic" or "basic" if the file name has that ending
+ * @returns {string[]}
+ */
+function allowedIds(name, ending) {
+  const id = name.toLowerCase();
+  return ending ? [id, `${id}-${ending}`] : [id];
+}
+
 /** True if every "(" has a matching ")" in order. */
 function parenthesesBalanced(value) {
   let depth = 0;
@@ -104,7 +118,7 @@ function parseTheme(text, allowDefaultSelector) {
     id = match[1];
   } else {
     errors.push(
-      `The rule must start with :root[data-theme="name"] where name is 1-24 lowercase letters, numbers or hyphens. Found: ${selector.slice(0, 60) || '(nothing)'}`,
+      `The rule must start with :root[data-theme="name"] where name is 1-35 lowercase letters, numbers or hyphens. Found: ${selector.slice(0, 60) || '(nothing)'}`,
     );
   }
 
@@ -150,7 +164,7 @@ function validateThemeCss(fileName, text, { existingIds = [], existingNames = []
   const nameMatch = FILE_RE.exec(fileName);
   if (!nameMatch) {
     errors.push(
-      `The file name must look like Theme_<Name>.css (letters, numbers and hyphens, up to 24 characters). Got: ${fileName}`,
+      `The file name must look like Theme_<Name>.css, Theme_<Name>_futuristic.css or Theme_<Name>_basic.css (letters, numbers and hyphens in <Name>, up to 24 characters). Got: ${fileName}`,
     );
   }
   if (Buffer.byteLength(text, 'utf8') > MAX_BYTES) errors.push(`The file is too big (over ${MAX_BYTES / 1024} KB).`);
@@ -176,10 +190,13 @@ function validateThemeCss(fileName, text, { existingIds = [], existingNames = []
     errors.push('color-scheme must be either light or dark.');
   }
 
-  if (nameMatch && parsed.id && parsed.id !== nameMatch[1].toLowerCase()) {
-    errors.push(
-      `The file name says "${nameMatch[1]}" but the rule says data-theme="${parsed.id}". They must match (the rule in lowercase).`,
-    );
+  if (nameMatch && parsed.id) {
+    const allowed = allowedIds(nameMatch[1], nameMatch[2]);
+    if (!allowed.includes(parsed.id)) {
+      errors.push(
+        `The file name says "${nameMatch[1]}" but the rule says data-theme="${parsed.id}". They must match (the rule in lowercase): use ${allowed.map((a) => `data-theme="${a}"`).join(' or ')}.`,
+      );
+    }
   }
 
   const id = parsed.id;
@@ -307,7 +324,9 @@ function forExport(css) {
       '/* Exported from SSH Portal.\n' +
       '   To use this as your own theme:\n' +
       '     1. Rename the file to Theme_<Name>.css (letters, numbers and hyphens, unique name).\n' +
-      '     2. Change the id inside data-theme="..." in the rule below to your name in lowercase.\n' +
+      '        It may end in _futuristic or _basic, e.g. Theme_Ocean_basic.css.\n' +
+      '     2. Change the id inside data-theme="..." in the rule below to your name in lowercase\n' +
+      '        (with that ending, "ocean" or "ocean-basic" both work).\n' +
       '     3. Change --theme-name to the name you want in the dropdown.\n' +
       '   See Theme_TEMPLATE.css (Theme > Template in the app) for every rule. */\n\n';
     out = header + out.replace(/^\s*\/\*[\s\S]*?\*\/\s*/, '');
