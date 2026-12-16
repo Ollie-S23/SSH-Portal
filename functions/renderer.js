@@ -443,7 +443,7 @@ $('theme').addEventListener('change', () => {
 $('theme-import').addEventListener('click', async () => {
   const result = await window.portal.importThemes();
   if (result.canceled) return;
-  const lines = result.imported.map((t) => `Imported "${t.name}".`);
+  const lines = result.imported.map((t) => `${t.replaced ? 'Replaced' : 'Imported'} "${t.name}".`);
   for (const f of result.errors) lines.push(`${f.fileName} was not added:`, ...f.errors.map((e) => `  - ${e}`));
   await refreshThemes(result.imported[0]?.id); // switch to the first imported theme so you can see it
   themeMessage(lines, result.errors.length > 0);

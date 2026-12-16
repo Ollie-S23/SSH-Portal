@@ -265,14 +265,21 @@ ipcMain.handle('import-themes', async () => {
   const { builtin, imported: already } = loadThemes();
   const ids = new Set([...builtin, ...already].map((t) => t.id));
   const names = new Set([...builtin, ...already].map((t) => t.name));
+  // Imported themes can be replaced by importing a file with the same id. Built-in ones cannot.
+  const replace = already.map(({ id, name, fileName }) => ({ id, name, fileName }));
   const imported = [];
   const errors = [];
   for (const file of pick.filePaths) {
-    const result = themesLib.importThemeFile(file, { userDir: importedThemesDir(), existingIds: ids, existingNames: names });
+    const result = themesLib.importThemeFile(file, { userDir: importedThemesDir(), existingIds: ids, existingNames: names, replace });
     if (result.ok) {
+      const at = replace.findIndex((r) => r.id === result.theme.id);
+      if (at !== -1) {
+        names.delete(replace[at].name);
+        replace.splice(at, 1); // a second file with the same id in this import is refused, not applied on top
+      }
       ids.add(result.theme.id);
       names.add(result.theme.name);
-      imported.push({ id: result.theme.id, name: result.theme.name });
+      imported.push({ id: result.theme.id, name: result.theme.name, replaced: result.replaced });
     } else {
       errors.push({ fileName: path.basename(file), errors: result.errors });
     }

@@ -37,6 +37,8 @@
      - Keep exactly ONE rule, the one below. Do not add other rules, @import, url() or HTML.
      - Keep every setting. Missing or unknown settings make the import fail.
      - Imported themes are copied into the app. To remove one, select it and choose Delete.
+     - Importing a file whose id matches a theme you already imported replaces that theme, so you can
+       edit your file and import it again. The built-in themes cannot be replaced.
        If the selected theme is ever removed, the app goes back to the default theme.
    ============================================================================= */
 

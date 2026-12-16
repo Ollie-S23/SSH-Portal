@@ -153,13 +153,15 @@ function parseTheme(text, allowDefaultSelector) {
  * Check a theme file: correct format, correct file name, and a unique name.
  * @param {string} fileName - the file's name, e.g. "Theme_Ocean.css"
  * @param {string} text - the file contents
- * @param {{existingIds?: Iterable<string>, existingNames?: Iterable<string>, builtin?: boolean}} [options]
+ * @param {{existingIds?: Iterable<string>, existingNames?: Iterable<string>, builtin?: boolean, replace?: {id: string, name: string, fileName: string}[]}} [options]
  *   existingIds / existingNames: ids and display names already taken (compared without case).
+ *   replace: imported themes this file is allowed to replace. A file with the same id as one of them is not
+ *   counted as a duplicate (built-in themes are never in this list, so they can't be replaced).
  *   builtin: accept the built-in ":root," default selector and allow the reserved names to be skipped.
- * @returns {{ok: true, theme: {id: string, name: string, fileName: string, css: string}} |
+ * @returns {{ok: true, theme: {id: string, name: string, fileName: string, css: string}, replaces: object|null} |
  *   {ok: false, errors: string[]}}
  */
-function validateThemeCss(fileName, text, { existingIds = [], existingNames = [], builtin = false } = {}) {
+function validateThemeCss(fileName, text, { existingIds = [], existingNames = [], builtin = false, replace = [] } = {}) {
   const errors = [];
   const nameMatch = FILE_RE.exec(fileName);
   if (!nameMatch) {
@@ -200,20 +202,27 @@ function validateThemeCss(fileName, text, { existingIds = [], existingNames = []
   }
 
   const id = parsed.id;
+  const same = id && !builtin ? replace.find((r) => r.id === id) || null : null; // the imported theme this file replaces
   if (id && !builtin) {
     if (RESERVED_IDS.has(id)) {
       errors.push('"template" is reserved. Rename the file and change data-theme to your own theme name.');
     }
-    if ([...existingIds].some((taken) => taken.toLowerCase() === id)) {
+    if (!same && [...existingIds].some((taken) => taken.toLowerCase() === id)) {
       errors.push(`A theme called "${id}" already exists. Pick a different name (names are not case sensitive).`);
     }
   }
-  if (name && !builtin && [...existingNames].some((taken) => taken.toLowerCase() === name.toLowerCase())) {
+  if (
+    name &&
+    !builtin &&
+    [...existingNames].some(
+      (taken) => taken.toLowerCase() === name.toLowerCase() && !(same && same.name.toLowerCase() === taken.toLowerCase()),
+    )
+  ) {
     errors.push(`A theme named "${name}" already exists. Pick a different --theme-name.`);
   }
 
   if (errors.length) return { ok: false, errors };
-  return { ok: true, theme: { id, name, fileName, css: text } };
+  return { ok: true, theme: { id, name, fileName, css: text }, replaces: same };
 }
 
 /**
@@ -268,11 +277,14 @@ function readThemeDir(dir, { builtin = false, existingIds = [], existingNames = 
 
 /**
  * Check a theme file and, if it passes, copy it into the app's themes folder.
+ * A file with the same id as an already imported theme replaces that theme (built-in themes are never replaced).
  * @param {string} sourcePath - the .css file the user picked
- * @param {{userDir: string, existingIds: Iterable<string>, existingNames: Iterable<string>}} options
- * @returns {{ok: true, theme: object} | {ok: false, errors: string[]}}
+ * @param {{userDir: string, existingIds: Iterable<string>, existingNames: Iterable<string>,
+ *   replace?: {id: string, name: string, fileName: string}[]}} options
+ *   replace: the imported themes that may be replaced (id, display name and file name of each)
+ * @returns {{ok: true, theme: object, replaced: boolean} | {ok: false, errors: string[]}}
  */
-function importThemeFile(sourcePath, { userDir, existingIds, existingNames }) {
+function importThemeFile(sourcePath, { userDir, existingIds, existingNames, replace = [] }) {
   const fileName = path.basename(sourcePath);
   let text;
   try {
@@ -283,15 +295,30 @@ function importThemeFile(sourcePath, { userDir, existingIds, existingNames }) {
   } catch (err) {
     return { ok: false, errors: [`Couldn't read the file: ${err.message}`] };
   }
-  const result = validateThemeCss(fileName, text, { existingIds, existingNames });
+  const result = validateThemeCss(fileName, text, { existingIds, existingNames, replace });
   if (!result.ok) return result;
+  const old = result.replaces; // the imported theme this file replaces, if any
+  const target = path.join(userDir, fileName);
+  const tmp = `${target}.tmp`;
   try {
     fs.mkdirSync(userDir, { recursive: true });
-    fs.writeFileSync(path.join(userDir, fileName), text, { flag: 'wx' }); // never overwrite
+    // Only overwrite the file of the theme being replaced, never some other theme's file.
+    if (fs.existsSync(target) && !(old && old.fileName.toLowerCase() === fileName.toLowerCase())) {
+      return { ok: false, errors: [`A different theme is already saved as ${fileName}. Rename your file and try again.`] };
+    }
+    fs.writeFileSync(tmp, text);
+    fs.renameSync(tmp, target);
+    // The replaced theme may have been saved under another file name: remove it so the id isn't defined twice.
+    if (old && old.fileName.toLowerCase() !== fileName.toLowerCase()) removeThemeFile(userDir, old.fileName);
   } catch (err) {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      /* nothing to clean up */
+    }
     return { ok: false, errors: [`Couldn't add the theme: ${err.message}`] };
   }
-  return { ok: true, theme: { ...result.theme, builtin: false } };
+  return { ok: true, replaced: Boolean(old), theme: { ...result.theme, builtin: false } };
 }
 
 /**
