@@ -10,11 +10,11 @@
    @import line below. (Imports must stay at the very top of this file.)
    ------------------------------------------------------------------ */
 
-@import url("themes/Theme_Blue.css");
-@import url("themes/Theme_Red.css");
-@import url("themes/Theme_Green.css");
-@import url("themes/Theme_White.css");
-@import url("themes/Theme_Black.css");
+@import url("themes/Theme_Blue_futuristic.css");
+@import url("themes/Theme_Red_futuristic.css");
+@import url("themes/Theme_Green_futuristic.css");
+@import url("themes/Theme_White_basic.css");
+@import url("themes/Theme_Black_basic.css");
 
 /* ---- Base ---- */
 

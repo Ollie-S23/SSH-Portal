@@ -6,7 +6,8 @@ const fs = require('fs');
 const path = require('path');
 
 // File name format: Theme_<Name>.css where <Name> is letters, numbers and hyphens (1-24 characters).
-const FILE_RE = /^Theme_([A-Za-z0-9-]{1,24})\.css$/;
+// The built-in files also end in _futuristic or _basic. That suffix is not part of the theme id.
+const FILE_RE = /^Theme_([A-Za-z0-9-]{1,24})(?:_(?:futuristic|basic))?\.css$/;
 const ID_PATTERN = '[a-z0-9-]{1,24}';
 const SELECTOR_RE = new RegExp(`^:root\\[data-theme="(${ID_PATTERN})"\\]$`);
 // Built-in theme files may also start with ":root," so that one of them is the fallback default.

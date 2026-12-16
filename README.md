@@ -49,6 +49,7 @@ The portable version also updates to the installed app. Your own `config.yaml` i
 - **Theme**: bottom of the left sidebar. Built-in: Futuristic (Blue, Red, Green) and Basic (White, Black). The default is Black (`DEFAULT_THEME` in `functions/theme-init.js`).
   Your choice is remembered. If the chosen theme is ever removed, the app goes back to the default and says so.
   - **Import…** adds one or more `Theme_<Name>.css` files. They are checked first (file name format, one rule, every setting present, unique id and display name, no `@import`/`url()`/markup) and a clear reason is shown for any that are refused.
+  - **More themes**: the [SSH Portal Themes](https://github.com/Ollie-S23/SSH-Portal-Themes) library has additional themes. Download a theme's `.css` file, then add it with **Import…**.
   - **Export…** saves the selected theme as a file. **Template…** saves `Theme_TEMPLATE.css`, which explains every setting and the file name format (`Theme_<Name>.css`, letters/numbers/hyphens, unique).
   - **Delete** removes an imported theme (built-in ones cannot be deleted). Imported themes live in the app's data folder, in `themes`.
   - To make a built-in theme the default, move the `:root,` prefix in its file and change `DEFAULT_THEME`.
