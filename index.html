@@ -101,7 +101,11 @@
 
         <label id="save-label" class="check"><input id="save" type="checkbox"> Keep in the Saved list</label>
 
-        <button id="connect-btn" type="submit">Connect</button>
+        <div id="form-actions" class="row">
+          <button id="save-btn" type="button" class="grow" title="Save these details to the Saved list without connecting. Passwords are never saved.">Save</button>
+          <button id="copy-btn" type="button" class="grow" hidden title="Keep the saved entry as it was and save these changes as a new entry.">Save as copy</button>
+          <button id="connect-btn" type="submit" class="grow">Connect</button>
+        </div>
         <p id="status" role="status"></p>
       </form>
     </section>

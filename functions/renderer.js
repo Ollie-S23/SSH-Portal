@@ -19,6 +19,8 @@ const PRESETS = [
 ];
 
 let connections = [];
+let editingId = null; // id of the entry loaded into the form, so Save updates it
+let loadedSnap = null; // the form as it was loaded, to tell when a field has been changed
 let activeTabId = null;
 let tabs = []; // Terminal and Files first, then the web pages: { id, name, tool? }
 
@@ -107,7 +109,32 @@ function updateAuthFields() {
   $('auth-password').hidden = key;
 }
 
+function updateSaveBtn() {
+  const cur = connections.find((x) => x.id === editingId);
+  $('save-btn').textContent = cur && cur.saved ? 'Save changes' : 'Save';
+}
+
+function snapshot() {
+  return JSON.stringify([
+    $('name').value.trim(),
+    $('host').value.trim().toLowerCase(),
+    String($('port').value).trim(),
+    $('username').value.trim(),
+    $('auth-type').value,
+    $('key-path').value,
+    $('auto-detect').checked,
+    collectPages(),
+  ]);
+}
+
+function updateCopyBtn() {
+  const cur = connections.find((x) => x.id === editingId);
+  const on = Boolean(features && features.saved.saved_list && cur && cur.saved && loadedSnap !== null && snapshot() !== loadedSnap);
+  $('copy-btn').hidden = !on;
+}
+
 function fillForm(c = {}) {
+  editingId = c.id || null;
   $('name').value = c.name || '';
   $('host').value = c.host || '';
   $('port').value = c.port || 22;
@@ -121,6 +148,9 @@ function fillForm(c = {}) {
   $('auto-detect').checked = Boolean(c.autoDetect);
   setPages(c.pages || []);
   updateAuthFields();
+  loadedSnap = snapshot();
+  updateSaveBtn();
+  updateCopyBtn();
   setStatus('');
   $(c.host ? (c.authType === 'key' ? 'passphrase' : 'password') : 'host').focus();
 }
@@ -145,6 +175,9 @@ function listItem(c) {
   });
   del.addEventListener('click', async () => {
     connections = await window.portal.deleteConnection(c.id);
+    if (c.id === editingId) editingId = null;
+    updateSaveBtn();
+    updateCopyBtn();
     renderLists();
   });
 
@@ -172,6 +205,7 @@ function applyConfig() {
   $('pages-box').hidden = !connection.custom_pages && !connection.auto_detect;
   $('saved-section').hidden = !saved.saved_list;
   $('save-label').hidden = !saved.saved_list;
+  $('save-btn').hidden = !saved.saved_list;
   $('recent-section').hidden = !saved.recent_list;
   $('reload-btn').hidden = !tabCfg.reload_button;
   $('disconnect-btn').hidden = !tabCfg.disconnect_button;
@@ -483,6 +517,7 @@ $('connect-form').addEventListener('submit', async (event) => {
     pages: collectPages(),
     autoDetect: $('auto-detect').checked,
     save: $('save').checked,
+    entryId: editingId,
   });
 
   $('password').value = '';
@@ -495,9 +530,55 @@ $('connect-form').addEventListener('submit', async (event) => {
   }
   setStatus('');
   connections = (await window.portal.getState()).connections;
+  updateSaveBtn();
+  updateCopyBtn();
   renderLists();
   showConnected(result);
 });
+
+// Save / Save as copy: keep the details in the Saved list without connecting (never the password).
+function formDetails() {
+  return {
+    name: $('name').value,
+    host: $('host').value,
+    port: $('port').value,
+    username: $('username').value,
+    authType: $('auth-type').value,
+    keyPath: $('key-path').value,
+    pages: collectPages(),
+    autoDetect: $('auto-detect').checked,
+    replaceId: editingId,
+  };
+}
+
+async function saveEntry(extra, doneText) {
+  const btns = [$('save-btn'), $('copy-btn')];
+  btns.forEach((b) => (b.disabled = true));
+  const result = await window.portal.saveConnection({ ...formDetails(), ...extra });
+  btns.forEach((b) => (b.disabled = false));
+  if (!result.ok) {
+    setStatus(`Not saved: ${result.error}`, 'error');
+    return;
+  }
+  connections = result.connections;
+  editingId = result.id;
+  const entry = connections.find((x) => x.id === result.id);
+  $('name').value = entry.name || ''; // a copy shows its new name
+  $('save').checked = true; // so Connect keeps it saved too
+  loadedSnap = snapshot();
+  updateSaveBtn();
+  updateCopyBtn();
+  renderLists();
+  setStatus(`${doneText} "${label(entry)}". Passwords are never saved.`);
+}
+
+$('save-btn').addEventListener('click', () => saveEntry({}, 'Saved'));
+$('copy-btn').addEventListener('click', () => saveEntry({ asCopy: true }, 'Saved copy'));
+
+// "Save as copy" only shows while a saved entry is loaded and a field differs from it.
+$('connect-form').addEventListener('input', () => setTimeout(updateCopyBtn, 0));
+$('connect-form').addEventListener('change', () => setTimeout(updateCopyBtn, 0));
+$('connect-form').addEventListener('click', () => setTimeout(updateCopyBtn, 0)); // add / remove page rows
 
 // Show / hide for password fields
 document.querySelectorAll('.pw-toggle').forEach((btn) =>

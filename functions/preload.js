@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('portal', {
   connect: (details) => ipcRenderer.invoke('connect', details),
   pickKey: () => ipcRenderer.invoke('pick-key'),
   deleteConnection: (id) => ipcRenderer.invoke('delete-connection', id),
+  saveConnection: (details) => ipcRenderer.invoke('save-connection', details),
   clearRecents: () => ipcRenderer.invoke('clear-recents'),
   selectTab: (id) => ipcRenderer.invoke('select-tab', id),
   setFullscreen: (on) => ipcRenderer.invoke('set-fullscreen', on),

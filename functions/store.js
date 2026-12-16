@@ -18,11 +18,29 @@ function connectionId({ host, port, username }) {
  * @returns {object[]}
  */
 function upsertConnection(list, entry, now = Date.now(), maxRecents = 15) {
-  const id = connectionId(entry);
+  const id = entry.id || connectionId(entry); // copies carry their own id (base id + #2, #3, ...)
   const next = [...list.filter((c) => c.id !== id), { ...entry, id, lastUsed: now }];
   const unsaved = next.filter((c) => !c.saved).sort((a, b) => b.lastUsed - a.lastUsed);
   const drop = new Set(unsaved.slice(maxRecents).map((c) => c.id));
   return next.filter((c) => !drop.has(c.id));
+}
+
+/**
+ * Name for a "Save as copy": "x - Copy", then "x - Copy(2)", "x - Copy(3)", ... first one not taken.
+ * Copying a copy starts again from the original name, so names don't pile up.
+ * @param {string[]} taken - labels already in use
+ * @param {string} base - the original name (or its user@host label if it had none)
+ * @param {number} [max] - longest name allowed
+ * @returns {string}
+ */
+function copyName(taken, base, max = 40) {
+  const root = String(base).replace(/ - Copy(\(\d+\))?$/, '') || String(base);
+  const used = new Set(taken.map((s) => String(s).toLowerCase()));
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? ' - Copy' : ` - Copy(${n})`;
+    const name = root.slice(0, Math.max(1, max - suffix.length)) + suffix;
+    if (!used.has(name.toLowerCase())) return name;
+  }
 }
 
 /**
@@ -90,4 +108,4 @@ function createStore(dir) {
   };
 }
 
-module.exports = { connectionId, upsertConnection, cleanPages, createStore };
+module.exports = { connectionId, upsertConnection, copyName, cleanPages, createStore };

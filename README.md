@@ -70,7 +70,11 @@ The portable version also updates to the installed app. Your own `config.yaml` i
   Open up to 12, switch between them with the small tabs, close one with its ×. Tab completion works.
   Copy: select text and press Ctrl+C (with nothing selected, Ctrl+C is the normal interrupt) or Ctrl+Shift+C. Paste: Ctrl+V,
   Ctrl+Shift+V, or right-click. Right-click also copies a selection.
-- **Saved / Recent**: click an entry to fill the form. Tick "Keep in the Saved list" to pin it.
+- **Saved / Recent**: click an entry to fill the form. Tick "Keep in the Saved list" to pin it when you connect,
+  or press **Save** (next to Connect) to save the details without connecting. After you load a saved entry and
+  edit it, the button reads **Save changes** and updates that entry. Once you change a field, **Save as copy**
+  appears and saves the changes as a new entry instead. If you left the name alone the copy is named
+  "name - Copy", then "name - Copy(2)", "name - Copy(3)" and so on. Passwords are never saved.
   Recent keeps the last 15 unsaved connections.
 - If SSH fails, you get "Failed: <reason>" and no pages open.
 

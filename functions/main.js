@@ -15,7 +15,7 @@ const { Remote } = require('./sftp');
 const themesLib = require('./themes');
 const updater = require('./updater');
 const { loadConfig } = require('./config');
-const { createStore, upsertConnection, cleanPages } = require('./store');
+const { createStore, upsertConnection, copyName, cleanPages, connectionId } = require('./store');
 
 // Must match the height of #bar in style.css.
 const BAR_HEIGHT = 44;
@@ -451,11 +451,15 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   // Passwords and passphrases are never stored.
   if (result.fingerprint) store.setKnownHost(hostKey, result.fingerprint);
   const keepSaved = Boolean(d.save) && F.saved.saved_list;
+  const baseId = connectionId({ host, port, username });
+  const wantId = String(d.entryId || '');
+  const entryId = wantId && wantId.split('#')[0] === baseId ? wantId : baseId;
   if (keepSaved || F.saved.recent_list) {
     store.setConnections(
       upsertConnection(
         store.getConnections(),
         {
+          id: entryId,
           name,
           host,
           port,
@@ -488,6 +492,57 @@ ipcMain.handle('delete-connection', (_e, id) => {
   const hostKey = String(id).split(':').slice(0, 2).join(':');
   if (!rest.some((c) => `${c.host}:${c.port}` === hostKey)) store.removeKnownHost(hostKey);
   return rest;
+});
+
+// Save the form to the Saved list without connecting. Never takes a password or passphrase.
+// When an existing saved entry was loaded and edited, replaceId makes the edit replace it
+// (even if the host, port or username changed) instead of adding a second copy.
+ipcMain.handle('save-connection', (_e, d = {}) => {
+  if (!F.saved.saved_list) return { ok: false, error: 'The Saved list is turned off.' };
+  const host = String(d.host || '').trim().toLowerCase();
+  const port = Number(d.port || 22);
+  const username = String(d.username || '').trim();
+  const authType = d.authType === 'key' ? 'key' : 'password';
+  const keyPath = String(d.keyPath || '').trim();
+  const name = String(d.name || '').trim().slice(0, 40);
+  if (!HOST_RE.test(host)) return { ok: false, error: 'Enter a valid IP address or hostname.' };
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return { ok: false, error: 'Port must be 1 to 65535.' };
+  if (!USER_RE.test(username)) return { ok: false, error: 'Enter a valid username.' };
+  const cleaned = cleanPages(F.connection.custom_pages ? d.pages : []);
+  if (cleaned.error) return { ok: false, error: cleaned.error };
+
+  const entry = {
+    name,
+    host,
+    port,
+    username,
+    authType,
+    keyPath: authType === 'key' ? keyPath : '',
+    pages: cleaned.pages,
+    autoDetect: Boolean(d.autoDetect) && F.connection.auto_detect,
+    saved: true,
+  };
+  const base = connectionId(entry);
+  let list = store.getConnections();
+  const oldId = String(d.replaceId || '');
+  let id = base;
+  if (d.asCopy) {
+    // Save as copy: always a new entry. Keeps the typed name if it was changed,
+    // otherwise "name - Copy", "name - Copy(2)", ...
+    const old = list.find((c) => c.id === oldId && c.saved);
+    if (!old) return { ok: false, error: 'Load a saved entry first, then change it to save a copy.' };
+    const labelOf = (c) => c.name || `${c.username}@${c.host}`;
+    if (name === String(old.name || '')) entry.name = copyName(list.map(labelOf), labelOf(old));
+    for (let n = 2; list.some((c) => c.id === id); n++) id = `${base}#${n}`;
+  } else {
+    // Save / Save changes: update the loaded entry (a copy keeps its own id while the address is unchanged).
+    if (oldId && oldId.split('#')[0] === base) id = oldId;
+    if (oldId && oldId !== id) list = list.filter((c) => !(c.id === oldId && c.saved));
+  }
+  entry.id = id;
+  list = upsertConnection(list, entry, Date.now(), F.saved.recent_max);
+  store.setConnections(list);
+  return { ok: true, id, connections: list };
 });
 
 ipcMain.handle('clear-recents', () => {
