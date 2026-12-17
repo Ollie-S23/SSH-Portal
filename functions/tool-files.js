@@ -377,6 +377,10 @@
 
   const panel = {
     active: 'local',
+    queue: [], // copies waiting for the one running now
+    current: null, // the copy running now
+    running: false,
+    menuOpen: false, // the "..." list of copies is showing
     setActive(side) {
       this.active = side;
       for (const p of Object.values(panes)) p.box.classList.toggle('active', p.side === side);
@@ -411,18 +415,88 @@
         const list = c.conflicts.slice(0, 6).join(', ') + (c.conflicts.length > 6 ? ', ...' : '');
         if (!(await confirm('Replace?', `These already exist in ${dst.state.path}:\n${list}\nReplace them?`, 'Replace'))) return;
       }
-      this.busy(true);
-      const r = await window.portal.transfer(direction, paths, dst.state.path);
-      this.busy(false);
-      await dst.refresh(); // first, because it clears the message
-      if (r.error) src.say(r.error, !/^Cancelled/.test(r.error));
-      else src.say(`Copied ${names.length === 1 ? names[0] : `${names.length} items`} (${fmtSize(r.bytes)}).`);
+      // Copies run one at a time, in the order they were asked for. The folder is fixed now, so moving to another
+      // folder while a copy waits does not change where it goes.
+      this.queue.push({ direction, paths, names, src, dst, destDir: dst.state.path });
+      if (this.running) {
+        this.showQueue();
+        return src.say(`Added ${names.length === 1 ? names[0] : `${names.length} items`} to the queue (${this.queue.length} waiting).`);
+      }
+      await this.runQueue();
+    },
+    /** Run the waiting copies one after another until the queue is empty. */
+    async runQueue() {
+      this.running = true;
+      try {
+        while (this.queue.length) {
+          const job = this.queue.shift();
+          this.current = job;
+          this.busy(true);
+          this.showQueue();
+          let r;
+          try {
+            r = await window.portal.transfer(job.direction, job.paths, job.destDir);
+          } catch (err) {
+            r = { error: err.message };
+          }
+          if (job.dst.state.path === job.destDir) await job.dst.refresh(); // first, because it clears the message
+          const left = this.queue.length ? ` ${this.queue.length} more waiting.` : '';
+          if (r.error) job.src.say(r.error + left, !/^Cancelled/.test(r.error));
+          else job.src.say(`Copied ${job.names.length === 1 ? job.names[0] : `${job.names.length} items`} (${fmtSize(r.bytes)}).${left}`);
+        }
+      } finally {
+        this.running = false;
+        this.current = null;
+        this.menuOpen = false;
+        this.busy(false);
+        this.showQueue();
+      }
+    },
+    /** Take one waiting copy out of the queue. */
+    removeJob(job) {
+      const i = this.queue.indexOf(job);
+      if (i >= 0) this.queue.splice(i, 1);
+      this.showQueue();
+    },
+    /** Short description of a copy for the queue list. */
+    jobLabel(job) {
+      const what = job.names.length === 1 ? job.names[0] : `${job.names.length} items`;
+      const arrow = job.direction === 'up' ? '↑' : job.direction === 'down' ? '↓' : '→';
+      return `${arrow} ${what} to ${job.destDir}`;
+    },
+    toggleMenu() {
+      this.menuOpen = !this.menuOpen;
+      this.showQueue();
+    },
+    /** Forget the copies that are waiting. The one running now carries on (use Cancel to stop it). */
+    clearQueue() {
+      this.queue.length = 0;
+      this.showQueue();
+    },
+    showQueue() {
+      const n = this.queue.length;
+      this.queueText.textContent = n ? `${n} waiting` : '';
+      const open = this.menuOpen && this.running;
+      this.menuBtn.setAttribute('aria-expanded', String(open));
+      this.menuList.hidden = !open;
+      if (!open) return;
+      const row = (job, running) => el('div', { class: 'fm-queue-row' },
+        el('span', { class: 'fm-queue-state', text: running ? 'Copying' : 'Waiting' }),
+        el('span', { class: 'fm-queue-name', text: this.jobLabel(job), title: job.paths.join('\n') }),
+        el('button', { type: 'button', text: running ? 'Cancel' : 'Remove', on: { click: () => (running ? window.portal.cancelTransfer() : this.removeJob(job)) } }));
+      this.menuList.replaceChildren(
+        el('div', { class: 'fm-queue-head' },
+          el('button', { type: 'button', text: 'Cancel current copy', on: { click: () => window.portal.cancelTransfer() } }),
+          el('button', { type: 'button', text: 'Clear queue', disabled: !n, on: { click: () => this.clearQueue() } })),
+        ...(this.current ? [row(this.current, true)] : []),
+        ...this.queue.map((job) => row(job, false)),
+        el('div', { class: 'fm-queue-note', text: 'Cancel stops the copy that is running; the next one then starts. Clear queue and Remove only affect waiting copies.' }),
+      );
     },
     busy(on) {
       this.progress.hidden = !on;
       this.progressBar.value = 0;
       this.progressText.textContent = '';
-      for (const b of this.buttons) b.disabled = on;
     },
   };
 
@@ -439,13 +513,28 @@
       panes.remote = makePane('remote', 'Server');
       const up = el('button', { type: 'button', text: 'Upload →', on: { click: () => panel.transfer('local') } });
       const down = el('button', { type: 'button', text: '← Download', on: { click: () => panel.transfer('remote') } });
-      const cancel = el('button', { type: 'button', text: 'Cancel', on: { click: () => window.portal.cancelTransfer() } });
-      panel.buttons = [up, down];
       panel.progressBar = el('progress', { max: 1, value: 0 });
       panel.progressText = el('span', { class: 'fm-progress-text' });
-      panel.progress = el('div', { class: 'fm-progress', hidden: true }, panel.progressBar, panel.progressText, cancel);
+      panel.queueText = el('span', { class: 'fm-queue-text' });
+      panel.menuBtn = el('button', { type: 'button', text: '…', title: 'Queue and cancel', attrs: { 'aria-expanded': 'false', 'aria-label': 'Queue and cancel' }, on: { click: () => panel.toggleMenu() } });
+      panel.menuList = el('div', { class: 'fm-queue-list', hidden: true });
+      panel.progress = el('div', { class: 'fm-progress', hidden: true }, panel.progressBar, panel.progressText, panel.queueText, panel.menuBtn);
+      panel.progressWrap = el('div', { class: 'fm-progress-wrap' }, panel.menuList, panel.progress); // the list pops up above the bar
       const actions = el('div', { class: 'fm-toolbar' }, up, down, el('span', { class: 'fm-acting', text: 'Select items, then Upload or Download (or press F5, or drag across). You can also drag files in from other apps.' }));
-      pane.append(actions, el('div', { class: 'fm' }, panes.local.box, panes.remote.box), panel.progress);
+      pane.append(actions, el('div', { class: 'fm' }, panes.local.box, panes.remote.box), panel.progressWrap);
+      // click anywhere else, or press Escape, to close the menu
+      document.addEventListener('click', (ev) => {
+        if (panel.menuOpen && !ev.composedPath().includes(panel.progressWrap)) {
+          panel.menuOpen = false;
+          panel.showQueue();
+        }
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && panel.menuOpen) {
+          panel.menuOpen = false;
+          panel.showQueue();
+        }
+      });
       Tools.onProgress((info) => {
         panel.progressBar.max = info.total || 1;
         panel.progressBar.value = info.done;
@@ -458,6 +547,9 @@
       if (!panes.remote.state.loaded) panes.remote.navigate(undefined);
     },
     reset() {
+      panel.queue.length = 0;
+      panel.menuOpen = false;
+      if (panel.menuList) panel.showQueue(); // not built yet before the Files tab is first opened
       for (const p of Object.values(panes)) {
         p.state.loaded = false;
         p.state.entries = [];
