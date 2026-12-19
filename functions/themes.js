@@ -1,10 +1,16 @@
-// themes.js: everything to do with theme files, with no Electron code so it can be tested alone.
-// Checks that a theme .css file is correctly formatted and uniquely named, adds it to the app's
-// own themes folder, lists the built-in and imported themes, and removes imported ones.
+/**
+ * @file themes.js: everything to do with theme files, with no Electron code so it can be tested alone.
+ *
+ * Checks that a theme .css file is correctly formatted and uniquely named, adds it to the app's
+ * own themes folder, lists the built-in and imported themes, and removes imported ones.
+ */
 
 const fs = require('fs');
 const path = require('path');
 
+// =================================================================================================
+// RULES: FILE NAMES, LIMITS AND THE REQUIRED SETTINGS
+// =================================================================================================
 // File name format: Theme_<Name>.css, Theme_<Name>_futuristic.css or Theme_<Name>_basic.css, where <Name> is
 // letters, numbers and hyphens (1-24 characters). The id in the rule (data-theme="...") is the name in lowercase.
 // A file ending in _futuristic or _basic may also use "<name>-futuristic" or "<name>-basic" as its id, so a
@@ -12,13 +18,19 @@ const path = require('path');
 // can both be imported. The built-in files use the short id (blue, red, green, white, black).
 const FILE_RE = /^Theme_([A-Za-z0-9-]{1,24})(?:_(futuristic|basic))?\.css$/;
 const ID_PATTERN = '[a-z0-9-]{1,35}'; // a 24 character name plus "-futuristic"
+/** Matches the normal selector, :root[data-theme="id"], capturing the id. */
 const SELECTOR_RE = new RegExp(`^:root\\[data-theme="(${ID_PATTERN})"\\]$`);
 // Built-in theme files may also start with ":root," so that one of them is the fallback default.
 const DEFAULT_SELECTOR_RE = new RegExp(`^:root\\s*,\\s*:root\\[data-theme="(${ID_PATTERN})"\\]$`);
+/** Largest theme file accepted (20 KB). */
 const MAX_BYTES = 20 * 1024;
+/** Longest value one setting may have. */
 const MAX_VALUE_LENGTH = 200;
+/** Ids an imported theme may not use. */
 const RESERVED_IDS = new Set(['template']);
+/** Allowed characters for --theme-name: letters and numbers in any language, plus a few symbols. */
 const NAME_RE = /^[\p{L}\p{N} ()_.,&'-]{1,40}$/u;
+/** Order of the built-in themes in the dropdown. */
 const BUILTIN_ORDER = ['blue', 'red', 'green', 'white', 'black'];
 
 // Every setting a theme must define (and the only ones it may define).
@@ -33,11 +45,15 @@ const REQUIRED = [
   '--h1-color', '--h1-size', '--h1-spacing', '--h1-case', '--h1-glow',
   '--label-case', '--label-spacing', '--label-size', '--danger', '--del',
 ];
+/** Fast lookup of the allowed settings. */
 const KNOWN = new Set(REQUIRED);
 
 // Values may not load anything, nest rules or contain markup.
 const FORBIDDEN_VALUE = /url\s*\(|image-set\s*\(|expression\s*\(|javascript:|[<>\\{}@]|!important/i;
 
+// =================================================================================================
+// READING A THEME FILE
+// =================================================================================================
 /**
  * Remove /* comments *\/ from CSS text.
  * @param {string} text - the CSS text
@@ -54,7 +70,7 @@ function stripComments(text, errors) {
         errors.push('A comment is never closed (missing "*/").');
         return out;
       }
-      out += ' ';
+      out += ' '; // replace the comment with a space so neighbouring words don't join up
       i = end + 2;
     } else {
       out += text[i++];
@@ -68,18 +84,23 @@ function stripComments(text, errors) {
  * @param {string} name - the <Name> part of the file name
  * @param {string|undefined} ending - "futuristic" or "basic" if the file name has that ending
  * @returns {string[]}
+ * @example allowedIds('Ocean', 'basic') // ['ocean', 'ocean-basic']
  */
 function allowedIds(name, ending) {
   const id = name.toLowerCase();
   return ending ? [id, `${id}-${ending}`] : [id];
 }
 
-/** True if every "(" has a matching ")" in order. */
+/**
+ * True if every "(" has a matching ")" in order.
+ * @param {string} value - a CSS value
+ * @returns {boolean}
+ */
 function parenthesesBalanced(value) {
   let depth = 0;
   for (const ch of value) {
     if (ch === '(') depth++;
-    else if (ch === ')' && --depth < 0) return false;
+    else if (ch === ')' && --depth < 0) return false; // a ")" with no "(" before it
   }
   return depth === 0;
 }
@@ -99,6 +120,7 @@ function parseTheme(text, allowDefaultSelector) {
 
   if (body.includes('@')) errors.push('At-rules such as @import are not allowed.');
 
+  // The file must be exactly one "selector { declarations }" block.
   const open = body.indexOf('{');
   const close = body.lastIndexOf('}');
   if (open === -1 || close === -1 || close < open) {
@@ -106,12 +128,14 @@ function parseTheme(text, allowDefaultSelector) {
     return { id, props, errors, fatal: true };
   }
   const trailing = body.slice(close + 1).trim() !== '';
+  // Any other brace means a second rule or a nested block.
   const extraBraces = body.indexOf('{', open + 1) !== -1 || body.indexOf('}') !== close;
   if (trailing || extraBraces) {
     errors.push('Only one rule is allowed. Remove any extra rules or stray { } so the file is just the one theme rule.');
     return { id, props, errors, fatal: true };
   }
 
+  // Check the selector and pull out the theme id.
   const selector = body.slice(0, open).trim();
   const match = SELECTOR_RE.exec(selector) || (allowDefaultSelector && DEFAULT_SELECTOR_RE.exec(selector));
   if (match) {
@@ -122,6 +146,7 @@ function parseTheme(text, allowDefaultSelector) {
     );
   }
 
+  // Check each "property: value" declaration between the braces.
   for (const raw of body.slice(open + 1, close).split(';')) {
     const decl = raw.trim();
     if (!decl) continue;
@@ -140,15 +165,20 @@ function parseTheme(text, allowDefaultSelector) {
       errors.push(`"${prop}" is set more than once.`);
       continue;
     }
+    // Value checks: present, not too long, nothing dangerous, brackets and quotes balanced.
     if (!value) errors.push(`"${prop}" has no value.`);
     else if (value.length > MAX_VALUE_LENGTH) errors.push(`"${prop}" is too long (over ${MAX_VALUE_LENGTH} characters).`);
     else if (FORBIDDEN_VALUE.test(value)) errors.push(`"${prop}" uses something that isn't allowed (url(), markup, braces, @ or !important).`);
     else if (!parenthesesBalanced(value) || (value.match(/"/g) || []).length % 2) errors.push(`"${prop}" has unbalanced brackets or quotes.`);
+    // Recorded even when invalid, so it isn't also reported as "missing".
     props[prop] = value;
   }
   return { id, props, errors, fatal: false };
 }
 
+// =================================================================================================
+// CHECKING A THEME FILE
+// =================================================================================================
 /**
  * Check a theme file: correct format, correct file name, and a unique name.
  * @param {string} fileName - the file's name, e.g. "Theme_Ocean.css"
@@ -163,6 +193,7 @@ function parseTheme(text, allowDefaultSelector) {
  */
 function validateThemeCss(fileName, text, { existingIds = [], existingNames = [], builtin = false, replace = [] } = {}) {
   const errors = [];
+  // 1. The file name.
   const nameMatch = FILE_RE.exec(fileName);
   if (!nameMatch) {
     errors.push(
@@ -171,6 +202,7 @@ function validateThemeCss(fileName, text, { existingIds = [], existingNames = []
   }
   if (Buffer.byteLength(text, 'utf8') > MAX_BYTES) errors.push(`The file is too big (over ${MAX_BYTES / 1024} KB).`);
 
+  // 2. The rule and its settings.
   const parsed = parseTheme(text, builtin);
   errors.push(...parsed.errors);
 
@@ -179,6 +211,7 @@ function validateThemeCss(fileName, text, { existingIds = [], existingNames = []
     errors.push(`Missing settings: ${missing.join(', ')}`);
   }
 
+  // 3. The display name (--theme-name) must be quoted text with safe characters.
   let name = null;
   const rawName = parsed.props['--theme-name'];
   if (rawName !== undefined) {
@@ -192,6 +225,7 @@ function validateThemeCss(fileName, text, { existingIds = [], existingNames = []
     errors.push('color-scheme must be either light or dark.');
   }
 
+  // 4. The file name and the id in the rule must agree.
   if (nameMatch && parsed.id) {
     const allowed = allowedIds(nameMatch[1], nameMatch[2]);
     if (!allowed.includes(parsed.id)) {
@@ -201,6 +235,7 @@ function validateThemeCss(fileName, text, { existingIds = [], existingNames = []
     }
   }
 
+  // 5. The id and display name must not clash with another theme (unless this file replaces it).
   const id = parsed.id;
   const same = id && !builtin ? replace.find((r) => r.id === id) || null : null; // the imported theme this file replaces
   if (id && !builtin) {
@@ -211,6 +246,7 @@ function validateThemeCss(fileName, text, { existingIds = [], existingNames = []
       errors.push(`A theme called "${id}" already exists. Pick a different name (names are not case sensitive).`);
     }
   }
+  // A clashing display name is fine only if it belongs to the very theme being replaced.
   if (
     name &&
     !builtin &&
@@ -225,6 +261,9 @@ function validateThemeCss(fileName, text, { existingIds = [], existingNames = []
   return { ok: true, theme: { id, name, fileName, css: text }, replaces: same };
 }
 
+// =================================================================================================
+// LISTING, IMPORTING AND REMOVING THEME FILES
+// =================================================================================================
 /**
  * List the themes in a folder. Invalid files are skipped and reported in `problems`.
  * @param {string} dir - folder to read (a missing folder gives an empty list)
@@ -234,6 +273,7 @@ function validateThemeCss(fileName, text, { existingIds = [], existingNames = []
 function readThemeDir(dir, { builtin = false, existingIds = [], existingNames = [] } = {}) {
   const themes = [];
   const problems = [];
+  // Ids and names taken so far (lower case); each accepted theme is added so later files can't clash with it.
   const ids = new Set([...existingIds].map((s) => s.toLowerCase()));
   const names = new Set([...existingNames].map((s) => s.toLowerCase()));
   let files = [];
@@ -242,11 +282,13 @@ function readThemeDir(dir, { builtin = false, existingIds = [], existingNames = 
   } catch {
     return { themes, problems };
   }
+  // Only theme files, never the template, in a stable (alphabetical) order.
   files = files.filter((f) => /^Theme_.*\.css$/i.test(f) && f.toLowerCase() !== 'theme_template.css').sort();
 
   for (const fileName of files) {
     try {
       const full = path.join(dir, fileName);
+      // Check the size before reading, so a huge file is never loaded into memory.
       if (fs.statSync(full).size > MAX_BYTES) {
         problems.push({ fileName, errors: [`The file is too big (over ${MAX_BYTES / 1024} KB).`] });
         continue;
@@ -268,6 +310,7 @@ function readThemeDir(dir, { builtin = false, existingIds = [], existingNames = 
     }
   }
 
+  // Built-in themes appear in BUILTIN_ORDER; any others after them, by name.
   if (builtin) {
     const rank = (t) => (BUILTIN_ORDER.includes(t.id) ? BUILTIN_ORDER.indexOf(t.id) : BUILTIN_ORDER.length);
     themes.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
@@ -299,6 +342,7 @@ function importThemeFile(sourcePath, { userDir, existingIds, existingNames, repl
   if (!result.ok) return result;
   const old = result.replaces; // the imported theme this file replaces, if any
   const target = path.join(userDir, fileName);
+  // Write to a temporary file and rename, so a failed write never leaves a half-written theme.
   const tmp = `${target}.tmp`;
   try {
     fs.mkdirSync(userDir, { recursive: true });
@@ -328,6 +372,7 @@ function importThemeFile(sourcePath, { userDir, existingIds, existingNames, repl
  * @returns {boolean} true if a file was removed
  */
 function removeThemeFile(userDir, fileName) {
+  // The strict file-name pattern also rules out "../" tricks that could reach outside userDir.
   if (!FILE_RE.test(fileName)) return false;
   try {
     fs.unlinkSync(path.join(userDir, fileName));
@@ -337,6 +382,9 @@ function removeThemeFile(userDir, fileName) {
   }
 }
 
+// =================================================================================================
+// EXPORTING A THEME
+// =================================================================================================
 /**
  * Make a theme's text ready to save as a starting point for a new theme.
  * Built-in themes lose their ":root," default-fallback prefix and get a short "how to use" header
@@ -345,7 +393,9 @@ function removeThemeFile(userDir, fileName) {
  * @returns {string}
  */
 function forExport(css) {
+  // ":root, :root[data-theme=...]" -> ":root[data-theme=...]"
   let out = css.replace(/:root\s*,\s*(:root\[data-theme=)/, '$1');
+  // Built-in files start with a comment that mentions "built-in theme".
   if (/^\s*\/\*\s*Theme_[^\n]*built-in theme/.test(out)) {
     const header =
       '/* Exported from SSH Portal.\n' +
@@ -356,6 +406,7 @@ function forExport(css) {
       '        (with that ending, "ocean" or "ocean-basic" both work).\n' +
       '     3. Change --theme-name to the name you want in the dropdown.\n' +
       '   See Theme_TEMPLATE.css (Theme > Template in the app) for every rule. */\n\n';
+    // Swap the original first comment for the header.
     out = header + out.replace(/^\s*\/\*[\s\S]*?\*\/\s*/, '');
   }
   return out;

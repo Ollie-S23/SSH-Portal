@@ -16,7 +16,9 @@
 @import url("themes/Theme_White_basic.css");
 @import url("themes/Theme_Black_basic.css");
 
-/* ---- Base ---- */
+/* =================================================================================================
+   BASE: PAGE BACKGROUND, GRID AND THE [hidden] RULE
+   ============================================================================================== */
 
 * { box-sizing: border-box; }
 
@@ -35,7 +37,9 @@ body {
 
 [hidden] { display: none !important; }
 
-/* ---- Connect screen ---- */
+/* =================================================================================================
+   CONNECT SCREEN: SIDEBAR, SAVED / RECENT LISTS, CONNECT FORM
+   ============================================================================================== */
 
 #connect-screen {
   height: 100vh;
@@ -208,7 +212,10 @@ legend {
 #status { white-space: pre-wrap; min-height: 18px; margin: 0; font-size: 13px; text-align: center; color: var(--muted); }
 #status.error { color: var(--danger); }
 
-/* ---- Connected bar ---- */
+/* =================================================================================================
+   TAB BAR (AFTER CONNECTING)
+     Its height (44px) must match BAR_HEIGHT in main.js, which places the web pages under it.
+   ============================================================================================== */
 
 #bar {
   height: 44px; /* keep in sync with BAR_HEIGHT in main.js */
@@ -236,7 +243,9 @@ legend {
 
 #empty-note { text-align: center; margin-top: 18vh; color: var(--muted); line-height: 1.6; }
 
-/* ---- Theme manager (sidebar) ---- */
+/* =================================================================================================
+   THEME MANAGER AND UPDATE BOX (SIDEBAR)
+   ============================================================================================== */
 
 #theme-actions {
   display: grid;
@@ -263,7 +272,10 @@ legend {
 #update-msg.error { color: var(--danger); }
 
 
-/* ---- Terminal tab ---- */
+/* =================================================================================================
+   TOOL PANEL AND TERMINAL TAB
+     #tool-panel is the area under the tab bar where Files and Terminal are drawn (top: 44px).
+   ============================================================================================== */
 #tool-panel {
   position: fixed;
   top: 44px; /* below the tab bar: keep in sync with BAR_HEIGHT in main.js */
@@ -298,7 +310,9 @@ legend {
 .tab-sep { color: var(--tab-text); opacity: .5; align-self: center; padding: 0 4px; user-select: none; }
 
 
-/* ---- Files tab ---- */
+/* =================================================================================================
+   FILES TAB: TWO PANES, LIST, PROGRESS BAR AND COPY QUEUE MENU
+   ============================================================================================== */
 .fm { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fm-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .fm-side { padding: 6px; border: 1px solid var(--list-border); border-radius: var(--radius); }
@@ -378,7 +392,9 @@ dialog input { width: 100%; margin-bottom: 12px; }
 .dlg-buttons button.danger { color: var(--danger); border-color: var(--danger); }
 
 
-/* ---- Password show/hide, settings cog, full screen ---- */
+/* =================================================================================================
+   PASSWORD SHOW / HIDE, SETTINGS COG, FULL SCREEN
+   ============================================================================================== */
 .pw { display: flex; gap: 6px; }
 .pw input { flex: 1; min-width: 0; }
 .pw-toggle { padding: 4px 10px; font-size: 12px; }
@@ -398,7 +414,9 @@ body.fs #bar { display: none; }
 #fs-strip:hover { opacity: .9; }
 #fs-strip[hidden] { display: none; }
 
-/* ---- Address tabs (the + button) ---- */
+/* =================================================================================================
+   ADDRESS TABS (THE + BUTTON)
+   ============================================================================================== */
 .tab-new { font-weight: 700; padding: 5px 10px; }
 .tab-x { opacity: .6; padding: 0 2px; border-radius: 3px; }
 .tab-x:hover { opacity: 1; }

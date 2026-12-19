@@ -1,7 +1,16 @@
-// main.js: the app's entry point (Electron main process).
-// Opens the window, signs in over SSH, builds the tabs for the server's web pages,
-// sets up tunnels and auto-detect, and saves connections.
+/**
+ * @file main.js: the app's entry point (Electron main process).
+ *
+ * Opens the window, signs in over SSH, builds the tabs for the server's web pages,
+ * sets up tunnels and auto-detect, and saves connections. Also answers every request
+ * the app screen makes through window.portal (see preload.js), each as an ipcMain.handle below.
+ */
 
+// =================================================================================================
+// SET-UP: LIBRARIES, CONSTANTS AND APP STATE
+//   Loads Electron, Node and this project's modules, then the few variables that change while the app runs:
+//   the window, the open web page views, and the live connection (`session`).
+// =================================================================================================
 const { app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, clipboard } = require('electron');
 const path = require('path');
 const os = require('os');
@@ -21,21 +30,28 @@ const { createStore, upsertConnection, copyName, cleanPages, connectionId } = re
 const BAR_HEIGHT = 44;
 const FULL_STRIP = 6; // thin clickable strip kept at the top in full screen
 
+// Allowed characters for a host name / IP address and for a username (also blocks anything shell-like).
 const HOST_RE = /^[a-zA-Z0-9.-]+$/;
 const USER_RE = /^[a-zA-Z0-9_.-]+$/;
 
-let win = null;
+let win = null; // the app's single BrowserWindow
 let full = false; // full screen: tab bar hidden, current page fills the window
-let store = null;
+let store = null; // the JSON store (see store.js), created once the app is ready
 let views = {}; // page id -> WebContentsView
-let currentId = null;
+let currentId = null; // id of the web page on screen, or null when a tool (or nothing) is showing
 /**
  * Set while connected:
  * { host, conn, pages: [{id, name, url}], tunnels, tunnelPorts: Set<number>,
  *   certTargets: Set<"host:port">, closing: boolean }
+ * Also: remote (SFTP, opened on first use), terms (terminal id -> session), op (AbortController of the running copy).
  */
 let session = null;
 
+// =================================================================================================
+// CONFIG.YAML: WHICH FEATURES ARE SWITCHED ON
+//   Read once at start (see config.js). Handlers below check F.<section>.<key> and refuse with OFF
+//   when a feature is switched off, so it can't be reached even by calling window.portal directly.
+// =================================================================================================
 // Feature switches from config.yaml. Looked for next to the .exe first (so it can be edited
 // without rebuilding), then in the project folder or inside the packaged app.
 const config = loadConfig([
@@ -44,25 +60,53 @@ const config = loadConfig([
   ...(app.isPackaged ? [path.join(app.getPath('userData'), 'config.yaml')] : []),
   path.join(__dirname, '..', 'config.yaml'),
 ]);
+/** Shorthand for the feature switches, e.g. F.tabs.reload_button. */
 const F = config.features;
+/** Error returned when the screen asks for something config.yaml has switched off. */
 const OFF = 'Turned off in config.yaml.';
 
+// =================================================================================================
+// URL CHECKS: DOES A WEB ADDRESS BELONG TO THIS CONNECTION?
+//   Used by the link rules and the certificate rule to tell the server's own pages from other websites.
+// =================================================================================================
+/**
+ * The port a URL really uses, filling in the default for its scheme.
+ * @param {URL} u
+ * @returns {string}
+ */
 const effectivePort = (u) => u.port || (u.protocol === 'https:' ? '443' : '80');
 
 // A URL belongs to this session if it is the server itself or one of our tunnels.
+/**
+ * @param {URL} u
+ * @returns {boolean}
+ */
 function isOwn(u) {
   if (!session) return false;
   if (u.hostname === session.host) return true;
   return u.hostname === '127.0.0.1' && session.tunnelPorts.has(Number(u.port));
 }
 
+// =================================================================================================
+// PAGE COLOURS AND THE "COULDN'T OPEN" ERROR PAGE
+//   Colours for the window background and for the page shown when a web page fails to load.
+//   renderer.js sends them from the active theme (see 'set-theme' below).
+// =================================================================================================
 // Colours for the pages this process draws itself (window background, page-load error screens).
 // renderer.js reads them from the active theme and sends them here, so they always match.
 // These are only the starting values (the default theme) until it does.
+/** A #hex, rgb() or rgba() colour, the only forms accepted from the screen. */
 const COLOR_RE = /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*[0-9.]+\s*)?\))$/;
 let palette = { bg: '#1e1e1e', text: '#e6e6e6', accent: '#4fa3ff', danger: '#ff7b7b' };
 
+/**
+ * Build a small error page (as a data: URL) for a tab whose page failed to load.
+ * @param {{name: string, url: string, local?: boolean}} page - the tab
+ * @param {string} detail - Chromium's error description
+ * @returns {string} a data: URL
+ */
 function errorPage(page, detail) {
+  // Escape text placed into the HTML so a page name or error can't inject markup.
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const c = palette;
   const html = `<body style="background:${c.bg};color:${c.text};font-family:Segoe UI,sans-serif;text-align:center;padding-top:15vh">
@@ -72,6 +116,14 @@ function errorPage(page, detail) {
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
 }
 
+// =================================================================================================
+// WEB PAGE VIEWS: SHOWING THE SERVER'S PAGES WITH ELECTRON'S CHROMIUM
+//   Each web page tab is a WebContentsView: its own sandboxed Chromium browser, placed under the tab bar.
+//   ensureView() creates and loads it, layout() sets its position and size, showTab() swaps which one is
+//   visible, setFull() handles full screen. The link rules in ensureView() keep pages on the server and
+//   send other websites to the normal browser.
+// =================================================================================================
+/** Size the visible web page to fill the window below the tab bar (or below the thin strip in full screen). */
 function layout() {
   if (!win || !currentId || !views[currentId]) return;
   const { width, height } = win.getContentBounds();
@@ -79,8 +131,14 @@ function layout() {
   views[currentId].setBounds({ x: 0, y: top, width, height: height - top });
 }
 
+/**
+ * Get the web view for a tab, creating and loading it the first time.
+ * @param {{id: string, url: string, name: string, local?: boolean, remember?: boolean}} page
+ * @returns {WebContentsView}
+ */
 function ensureView(page) {
   if (views[page.id]) return views[page.id];
+  // Web pages run sandboxed with no access to Node or the app.
   const view = new WebContentsView({
     webPreferences: {
       contextIsolation: true,
@@ -102,11 +160,13 @@ function ensureView(page) {
     } catch {
       /* ignore bad URLs */
     }
-    return { action: 'deny' };
+    return { action: 'deny' }; // never open a real new window
   });
+  // Same rule for links clicked inside the page.
   wc.on('will-navigate', (event, url) => {
     try {
       const u = new URL(url);
+      // Allowed: data: pages (the built-in error page), the server and its tunnels, and any web address in an address tab.
       if (u.protocol === 'data:' || isOwn(u) || (page.local && /^https?:$/.test(u.protocol))) return;
       event.preventDefault();
       if (u.protocol === 'http:' || u.protocol === 'https:') shell.openExternal(url);
@@ -140,6 +200,11 @@ function ensureView(page) {
   return view;
 }
 
+/**
+ * Enter or leave full screen for the current web page.
+ * @param {boolean} on
+ * @returns {boolean} whether the app is now in full screen
+ */
 function setFull(on) {
   on = Boolean(on) && F.tabs.fullscreen_button && Boolean(currentId); // only a web page can go full screen
   if (on === full) return full;
@@ -147,11 +212,16 @@ function setFull(on) {
   if (win) {
     win.setFullScreen(on);
     layout();
-    win.webContents.send('fullscreen-changed', on);
+    win.webContents.send('fullscreen-changed', on); // the screen hides its tab bar
   }
   return full;
 }
 
+/**
+ * Show one tab: a web page (its view is made visible) or a tool ("tool:..." ids hide every web page).
+ * @param {string} id
+ * @returns {boolean} false if there is no such page
+ */
 function showTab(id) {
   if (full) setFull(false);
   if (String(id).startsWith('tool:')) {
@@ -169,11 +239,16 @@ function showTab(id) {
   return true;
 }
 
+// =================================================================================================
+// DISCONNECTING: CLOSING EVERYTHING A CONNECTION OPENED
+//   Used by Disconnect and when the connection drops: copies, SFTP, terminals, web views, tunnels, then SSH.
+// =================================================================================================
+/** Close everything that belongs to the current connection: copies, SFTP, terminals, web views, tunnels and SSH. */
 function teardown() {
   if (!session) return;
   if (full) setFull(false);
-  session.closing = true;
-  session.op?.abort();
+  session.closing = true; // so the 'close' handlers below don't report a lost connection
+  session.op?.abort(); // stop a running copy
   try {
     session.remote?.close();
   } catch {
@@ -197,6 +272,11 @@ function teardown() {
   session = null;
 }
 
+// =================================================================================================
+// CERTIFICATES: SELF-SIGNED HTTPS IS ACCEPTED ONLY FOR THIS SERVER
+//   Chromium asks here when an https page has a certificate problem. Only the connected server's pages
+//   (session.certTargets) are let through; every other certificate error is refused.
+// =================================================================================================
 // Servers often use self-signed certificates (Cockpit, Proxmox, Portainer).
 // Accept a certificate problem only for an https page the user listed for the
 // connected server, or its tunnel. Every other certificate error is rejected.
@@ -206,7 +286,7 @@ app.on('certificate-error', (event, _wc, url, _error, _cert, callback) => {
     const own = session && session.certTargets.has(`${u.hostname}:${effectivePort(u)}`);
     const serverAddress = session && F.connection.accept_self_signed_certs && u.hostname === session.host; // address tabs on the server
     if (own || serverAddress) {
-      event.preventDefault();
+      event.preventDefault(); // needed for callback(true) to take effect
       callback(true);
       return;
     }
@@ -216,9 +296,16 @@ app.on('certificate-error', (event, _wc, url, _error, _cert, callback) => {
   callback(false);
 });
 
+// =================================================================================================
+// IPC: REQUESTS FROM THE APP SCREEN (window.portal)
+//   Every ipcMain.handle('name') below answers window.portal.<name>() from preload.js. Each returns a plain
+//   object such as { ok: true } or { error: 'message' }. First: app state, config and theme colours.
+// =================================================================================================
+
 ipcMain.handle('get-state', () => ({ connections: store.getConnections() }));
 ipcMain.handle('get-config', () => ({ features: F, warnings: config.warnings }));
 
+// The screen sends the active theme's colours; check every one before using it.
 ipcMain.handle('set-theme', (_e, colors) => {
   const next = {};
   for (const key of ['bg', 'text', 'accent', 'danger']) {
@@ -226,14 +313,23 @@ ipcMain.handle('set-theme', (_e, colors) => {
     next[key] = colors[key];
   }
   palette = next;
-  win.setBackgroundColor(palette.bg);
+  win.setBackgroundColor(palette.bg); // shown while pages load or resize
 });
 
-// ---- Themes: built-in ones live in style/themes, imported ones in the app's data folder ----
+// =================================================================================================
+// THEMES: LIST, IMPORT, EXPORT, TEMPLATE AND DELETE
+//   Built-in themes live in style/themes, imported ones in the app's data folder (userData/themes).
+//   The checking and file work is in themes.js; these handlers add the file pickers and questions.
+// =================================================================================================
 
 const BUILTIN_THEMES_DIR = path.join(__dirname, '..', 'style', 'themes');
+/** Folder for imported themes (only known once the app is ready, so it's a function). */
 const importedThemesDir = () => path.join(app.getPath('userData'), 'themes');
 
+/**
+ * Read the built-in and imported themes. Imported themes may not reuse a built-in id or name.
+ * @returns {{builtin: object[], imported: object[], problems: {fileName: string, errors: string[]}[]}}
+ */
 function loadThemes() {
   const builtin = themesLib.readThemeDir(BUILTIN_THEMES_DIR, { builtin: true });
   const imported = themesLib.readThemeDir(importedThemesDir(), {
@@ -243,6 +339,7 @@ function loadThemes() {
   return { builtin: builtin.themes, imported: imported.themes, problems: [...builtin.problems, ...imported.problems] };
 }
 
+// Built-in CSS is already loaded by style.css, so only imported themes send their CSS text.
 ipcMain.handle('list-themes', () => {
   const { builtin, imported, problems } = loadThemes();
   return {
@@ -254,6 +351,7 @@ ipcMain.handle('list-themes', () => {
   };
 });
 
+// Let the user pick one or more .css files, check each, and copy the good ones into the themes folder.
 ipcMain.handle('import-themes', async () => {
   if (!F.themes.import) return { canceled: true };
   const pick = await dialog.showOpenDialog(win, {
@@ -263,6 +361,7 @@ ipcMain.handle('import-themes', async () => {
   });
   if (pick.canceled) return { canceled: true };
   const { builtin, imported: already } = loadThemes();
+  // Ids and names already taken; updated after each file so two files in one import can't clash.
   const ids = new Set([...builtin, ...already].map((t) => t.id));
   const names = new Set([...builtin, ...already].map((t) => t.name));
   // Imported themes can be replaced by importing a file with the same id. Built-in ones cannot.
@@ -274,7 +373,7 @@ ipcMain.handle('import-themes', async () => {
     if (result.ok) {
       const at = replace.findIndex((r) => r.id === result.theme.id);
       if (at !== -1) {
-        names.delete(replace[at].name);
+        names.delete(replace[at].name); // the old name is free again
         replace.splice(at, 1); // a second file with the same id in this import is refused, not applied on top
       }
       ids.add(result.theme.id);
@@ -287,6 +386,12 @@ ipcMain.handle('import-themes', async () => {
   return { canceled: false, imported, errors };
 });
 
+/**
+ * Ask where to save a theme file, then write it.
+ * @param {string} defaultName - suggested file name
+ * @param {string} text - file contents
+ * @returns {Promise<{path: string} | {canceled: true} | {error: string}>}
+ */
 async function saveThemeFile(defaultName, text) {
   const result = await dialog.showSaveDialog(win, {
     title: 'Save theme file',
@@ -302,6 +407,7 @@ async function saveThemeFile(defaultName, text) {
   }
 }
 
+// Save a copy of any theme (built-in or imported) as a starting point for a new one.
 ipcMain.handle('export-theme', (_e, id) => {
   if (!F.themes.export) return { error: OFF };
   const { builtin, imported } = loadThemes();
@@ -310,6 +416,7 @@ ipcMain.handle('export-theme', (_e, id) => {
   return saveThemeFile(theme.fileName, themesLib.forExport(theme.css));
 });
 
+// Save the documented template that lists every theme setting.
 ipcMain.handle('export-template', () => {
   if (!F.themes.template) return { error: OFF };
   let text;
@@ -321,6 +428,7 @@ ipcMain.handle('export-template', () => {
   return saveThemeFile('Theme_TEMPLATE.css', text);
 });
 
+// Delete an imported theme after asking. Built-in themes can't be deleted.
 ipcMain.handle('delete-theme', async (_e, id) => {
   if (!F.themes.delete) return { error: OFF };
   const { imported } = loadThemes();
@@ -329,7 +437,7 @@ ipcMain.handle('delete-theme', async (_e, id) => {
   const answer = await dialog.showMessageBox(win, {
     type: 'question',
     buttons: ['Delete', 'Cancel'],
-    defaultId: 1,
+    defaultId: 1, // Cancel is the default, so Enter doesn't delete by accident
     cancelId: 1,
     message: `Delete the theme "${theme.name}"?`,
     detail: 'The app will go back to the default theme.',
@@ -338,6 +446,13 @@ ipcMain.handle('delete-theme', async (_e, id) => {
   return themesLib.removeThemeFile(importedThemesDir(), theme.fileName) ? { ok: true } : { error: "Couldn't delete the theme file." };
 });
 
+// =================================================================================================
+// CONNECTING: SIGN IN, OPEN TUNNELS, AUTO-DETECT PAGES, REMEMBER THE CONNECTION
+//   'pick-key' shows the key file picker. 'connect' checks the form, logs in (ssh.js), opens a tunnel for
+//   each tunnelled page (tunnel.js), runs auto-detect (discover.js) and saves the details without the
+//   password (store.js).
+// =================================================================================================
+// File picker for the private key, starting in ~/.ssh.
 ipcMain.handle('pick-key', async () => {
   if (!F.connection.key_file_login) return null;
   const result = await dialog.showOpenDialog(win, {
@@ -348,9 +463,11 @@ ipcMain.handle('pick-key', async () => {
   return result.canceled ? null : result.filePaths[0];
 });
 
+// Connect: check the form, log in, set up tunnels and auto-detect, then remember the connection.
 ipcMain.handle('connect', async (_e, d = {}) => {
   if (session) return { ok: false, error: 'Already connected. Disconnect first.' };
 
+  // Clean up the form values; never trust what the screen sends.
   const host = String(d.host || '').trim().toLowerCase();
   const port = Number(d.port || 22);
   const username = String(d.username || '').trim();
@@ -366,6 +483,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   const cleaned = cleanPages(F.connection.custom_pages ? d.pages : []);
   if (cleaned.error) return { ok: false, error: cleaned.error };
 
+  // Get the password or read the key file.
   let password;
   let privateKey;
   if (authType === 'password') {
@@ -380,6 +498,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
     }
   }
 
+  // Log in, refusing the server if its host key differs from the one remembered last time.
   const hostKey = `${host}:${port}`;
   const result = await openSsh({
     host,
@@ -399,6 +518,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   const tunnelPorts = new Set();
   const certTargets = new Set();
   const pages = [];
+  /** Add one tab, opening a tunnel for it first if needed. */
   const addPage = async (p) => {
     let pageHost = host;
     let pagePort = p.port;
@@ -409,6 +529,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
       pageHost = '127.0.0.1';
       pagePort = t.port;
     }
+    // Allow a self-signed certificate for exactly this host:port.
     if (p.scheme === 'https' && F.connection.accept_self_signed_certs) certTargets.add(`${pageHost}:${pagePort}`);
     // tab label shows the server's own port, e.g. "Homepage (3000)" (not when the name already has it)
     const label = p.name.includes(String(p.port)) ? p.name : `${p.name} (${p.port})`;
@@ -417,6 +538,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   try {
     for (const p of cleaned.pages) await addPage(p);
   } catch (err) {
+    // A tunnel failed: undo everything opened so far.
     tunnels.forEach((t) => t.close());
     conn.end();
     return { ok: false, error: `Couldn't set up an SSH tunnel: ${err.message}` };
@@ -424,7 +546,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
 
   // Optional: ask the server which ports are serving web pages and add a tab for each.
   // Ports bound only to localhost are reached through an SSH tunnel automatically.
-  let notice = '';
+  let notice = ''; // added to the host label, e.g. " · 3 detected"
   const wantDetect = Boolean(d.autoDetect) && F.connection.auto_detect;
   if (wantDetect) {
     try {
@@ -434,6 +556,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
         .slice(0, F.connection.auto_detect_max_pages);
       const used = new Set(pages.map((p) => p.name));
       for (const f of found) {
+        // Name the tab after the page's <title>, or its port; add the port if the name is already used.
         let pageName = f.title ? f.title.slice(0, 24) : `Port ${f.port}`;
         if (used.has(pageName)) pageName = `${pageName} (${f.port})`;
         used.add(pageName);
@@ -446,7 +569,8 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   }
 
   session = { host, conn, pages, tunnels, tunnelPorts, certTargets, closing: false, remote: null, terms: new Map(), op: null };
-  conn.on('error', () => {});
+  conn.on('error', () => {}); // errors are followed by 'close', handled below
+  // If the connection drops (not because we closed it), clean up and tell the screen.
   conn.on('close', () => {
     if (session && session.conn === conn && !session.closing) {
       teardown();
@@ -459,6 +583,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   if (result.fingerprint) store.setKnownHost(hostKey, result.fingerprint);
   const keepSaved = Boolean(d.save) && F.saved.saved_list;
   const baseId = connectionId({ host, port, username });
+  // Keep a loaded copy's own id ("base#2") only if it still points at the same host, port and user.
   const wantId = String(d.entryId || '');
   const entryId = wantId && wantId.split('#')[0] === baseId ? wantId : baseId;
   if (keepSaved || F.saved.recent_list) {
@@ -483,6 +608,7 @@ ipcMain.handle('connect', async (_e, d = {}) => {
     );
   }
 
+  // Only ids and names go back to the screen; URLs (and tunnel ports) stay here.
   return {
     ok: true,
     label: `${username}@${host}:${port}${notice}`,
@@ -491,12 +617,17 @@ ipcMain.handle('connect', async (_e, d = {}) => {
   };
 });
 
+// =================================================================================================
+// SAVED AND RECENT CONNECTIONS: DELETE, SAVE, SAVE AS COPY, CLEAR
+//   The Saved and Recent lists on the connect screen. Passwords are never part of what is saved.
+// =================================================================================================
+// Remove one saved/recent connection.
 ipcMain.handle('delete-connection', (_e, id) => {
   const list = store.getConnections();
   const rest = list.filter((c) => c.id !== id);
   store.setConnections(rest);
   // Forget the server's identity too, unless another entry uses the same host and port.
-  const hostKey = String(id).split(':').slice(0, 2).join(':');
+  const hostKey = String(id).split(':').slice(0, 2).join(':'); // "host:port:user" -> "host:port"
   if (!rest.some((c) => `${c.host}:${c.port}` === hostKey)) store.removeKnownHost(hostKey);
   return rest;
 });
@@ -506,6 +637,7 @@ ipcMain.handle('delete-connection', (_e, id) => {
 // (even if the host, port or username changed) instead of adding a second copy.
 ipcMain.handle('save-connection', (_e, d = {}) => {
   if (!F.saved.saved_list) return { ok: false, error: 'The Saved list is turned off.' };
+  // Same checks as 'connect'.
   const host = String(d.host || '').trim().toLowerCase();
   const port = Number(d.port || 22);
   const username = String(d.username || '').trim();
@@ -540,10 +672,12 @@ ipcMain.handle('save-connection', (_e, d = {}) => {
     if (!old) return { ok: false, error: 'Load a saved entry first, then change it to save a copy.' };
     const labelOf = (c) => c.name || `${c.username}@${c.host}`;
     if (name === String(old.name || '')) entry.name = copyName(list.map(labelOf), labelOf(old));
+    // Find a free id: base, then base#2, base#3, ...
     for (let n = 2; list.some((c) => c.id === id); n++) id = `${base}#${n}`;
   } else {
     // Save / Save changes: update the loaded entry (a copy keeps its own id while the address is unchanged).
     if (oldId && oldId.split('#')[0] === base) id = oldId;
+    // The address changed: remove the old saved entry so it's replaced, not duplicated.
     if (oldId && oldId !== id) list = list.filter((c) => !(c.id === oldId && c.saved));
   }
   entry.id = id;
@@ -552,15 +686,20 @@ ipcMain.handle('save-connection', (_e, d = {}) => {
   return { ok: true, id, connections: list };
 });
 
+// Forget every connection that isn't saved.
 ipcMain.handle('clear-recents', () => {
   const keep = store.getConnections().filter((c) => c.saved);
   store.setConnections(keep);
   return keep;
 });
 
+// =================================================================================================
+// TAB BAR CONTROLS: SWITCH TAB, FULL SCREEN, RELOAD, DISCONNECT
+// =================================================================================================
 ipcMain.handle('select-tab', (_e, id) => showTab(id));
 ipcMain.handle('set-fullscreen', (_e, on) => setFull(on));
 
+// Reload the web page on screen, skipping the cache.
 ipcMain.handle('reload', () => {
   if (!F.tabs.reload_button) return;
   if (currentId && views[currentId]) views[currentId].webContents.reloadIgnoringCache();
@@ -570,14 +709,24 @@ ipcMain.handle('disconnect', () => {
   if (F.tabs.disconnect_button) teardown();
 });
 
-// ---- Address tabs: ordinary browser tabs opened on this computer (not through the server) ----
+// =================================================================================================
+// ADDRESS TABS: THE "+" BUTTON (ANY WEBSITE, OPENED FROM THIS COMPUTER, NOT THROUGH THE SERVER)
+//   Ordinary browser tabs. They keep cookies in their own storage (persist:portal-local), which can be
+//   forgotten per site when "Remember site data" is unticked.
+// =================================================================================================
 
 const MAX_LOCAL_TABS = 12;
-let localCount = 0;
+let localCount = 0; // makes ids l1, l2, ... (never reused)
 
+/**
+ * Turn what the user typed into a full http(s) URL.
+ * @param {unknown} input - e.g. "192.168.0.10:8080" or "example.com/path"
+ * @returns {string|null} the URL, or null if it isn't a usable web address
+ */
 function normalizeUrl(input) {
   let s = typeof input === 'string' ? input.trim() : '';
   if (!s || s.length > 2048) return null;
+  // No scheme typed: add one.
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
     // plain addresses: http for localhost, IPs and host:port, https for everything else
     const plain = /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?([/?#]|$)/i.test(s) || /^[^/\s]+:\d+([/?#]|$)/.test(s);
@@ -585,20 +734,30 @@ function normalizeUrl(input) {
   }
   try {
     const u = new URL(s);
+    // Only web addresses: never file:, javascript: or similar.
     return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
   } catch {
     return null;
   }
 }
 const BAD_ADDRESS = 'Enter a web address such as 192.168.0.154:9090 or example.com.';
+/**
+ * The address tab with this id, if it exists.
+ * @param {string} id
+ */
 const localPage = (id) => session?.pages.find((p) => p.local && p.id === id);
 
 // Opening an address with "Remember site data" unticked also forgets anything saved earlier for that site.
+/**
+ * @param {string} url
+ * @returns {Promise<void>}
+ */
 async function forgetSiteData(url) {
   try {
     const u = new URL(url);
     const ses = require('electron').session.fromPartition('persist:portal-local');
     await ses.clearStorageData({ origin: u.origin });
+    // Cookies can belong to a parent or sub-domain, so compare domains both ways.
     for (const c of await ses.cookies.get({})) {
       const d = c.domain.replace(/^\./, '');
       if (u.hostname === d || u.hostname.endsWith(`.${d}`) || d.endsWith(`.${u.hostname}`)) {
@@ -626,6 +785,7 @@ ipcMain.handle('site-data-known', async (_e, input) => {
   }
 });
 
+// Open a new address tab. Its view is created when the screen selects it.
 ipcMain.handle('new-local-tab', async (_e, input, remember) => {
   if (!F.tabs.new_tab_button || !session) return { error: OFF };
   if (session.pages.filter((p) => p.local).length >= MAX_LOCAL_TABS) return { error: `Up to ${MAX_LOCAL_TABS} address tabs at once.` };
@@ -651,6 +811,7 @@ ipcMain.handle('close-local-tab', (_e, id) => {
   return true;
 });
 
+// Load a new address in an existing address tab.
 ipcMain.handle('local-navigate', (_e, id, input) => {
   const page = localPage(id);
   if (!page) return { error: 'That tab is closed.' };
@@ -661,12 +822,21 @@ ipcMain.handle('local-navigate', (_e, id, input) => {
   return { url };
 });
 
-// ---- Files and Terminal tabs ----------------------------------------------------------
+// =================================================================================================
+// FILES AND TERMINAL TABS: SHARED HELPERS
+//   tool() registers a handler that checks config.yaml and the connection and turns errors into { error }.
+//   str() is the standard check for a path or name sent by the screen.
+// =================================================================================================
 
 const OFF_TOOL = 'This tool is turned off in config.yaml.';
 const termOn = () => F.tools.terminal;
 
-/** Wrap a handler: checks the connection and turns errors into { error } for the screen. */
+/**
+ * Wrap a handler: checks the connection and turns errors into { error } for the screen.
+ * @param {string} name - IPC channel name
+ * @param {() => boolean} enabled - whether config.yaml allows this tool
+ * @param {(d: object) => Promise<object>} fn - the work; receives the single argument object from the screen
+ */
 function tool(name, enabled, fn) {
   ipcMain.handle(name, async (_e, d = {}) => {
     if (!enabled()) return { error: OFF_TOOL };
@@ -679,18 +849,31 @@ function tool(name, enabled, fn) {
   });
 }
 
+/**
+ * The value if it is a non-empty string no longer than max, otherwise null.
+ * @param {unknown} v
+ * @param {number} [max]
+ * @returns {string|null}
+ */
 const str = (v, max = 4096) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null);
 const filesOn = () => F.tools.file_browser;
 
-/** The server's file system (SFTP), opened the first time the Files tab needs it. */
+/**
+ * The server's file system (SFTP), opened the first time the Files tab needs it.
+ * @returns {Promise<Remote>}
+ */
 async function getRemote() {
   if (!session) throw new Error('Not connected.');
   if (!session.remote) session.remote = await Remote.open(session.conn);
   return session.remote;
 }
 
-// -- This computer --
+// =================================================================================================
+// FILES TAB, LEFT SIDE: THIS COMPUTER'S FILES (Node's fs)
+//   List, create, rename, move and delete on this computer. Deleted items go to the Recycle Bin / Trash.
+// =================================================================================================
 
+// List a local folder (the home folder by default).
 ipcMain.handle('local-list', (_e, dir) => {
   if (!filesOn()) return { error: OFF_TOOL };
   try {
@@ -710,16 +893,19 @@ ipcMain.handle('local-list', (_e, dir) => {
   }
 });
 
+// Drive roots that exist (A:\ to Z:\ on Windows; just "/" elsewhere).
 ipcMain.handle('local-drives', () => {
   if (process.platform !== 'win32') return ['/'];
   const out = [];
   for (let c = 65; c <= 90; c++) {
+    // 65..90 are the character codes for A..Z
     const root = `${String.fromCharCode(c)}:\\`;
     if (fs.existsSync(root)) out.push(root);
   }
   return out;
 });
 
+// New local folder. Names with slashes are refused so nothing is created outside dir.
 ipcMain.handle('local-mkdir', (_e, dir, name) => {
   if (!filesOn()) return { error: OFF_TOOL };
   try {
@@ -731,6 +917,7 @@ ipcMain.handle('local-mkdir', (_e, dir, name) => {
   }
 });
 
+// New empty local file.
 ipcMain.handle('local-mkfile', (_e, dir, name) => {
   if (!filesOn()) return { error: OFF_TOOL };
   try {
@@ -742,6 +929,7 @@ ipcMain.handle('local-mkfile', (_e, dir, name) => {
   }
 });
 
+// Rename a local item within its folder; never overwrites.
 ipcMain.handle('local-rename', (_e, from, newName) => {
   if (!filesOn()) return { error: OFF_TOOL };
   try {
@@ -761,7 +949,7 @@ ipcMain.handle('local-move', (_e, paths, destDir) => {
   if (!Array.isArray(paths) || !str(destDir)) return { error: 'Nothing to move.' };
   const dest = path.resolve(destDir);
   let moved = 0;
-  const skipped = [];
+  const skipped = []; // "name: reason" for each item not moved
   for (const p of paths.slice(0, 1000)) {
     if (!str(p)) continue;
     const from = path.resolve(p);
@@ -776,6 +964,7 @@ ipcMain.handle('local-move', (_e, paths, destDir) => {
         moved++;
       }
     } catch (err) {
+      // rename can't cross drives on Windows (EXDEV).
       skipped.push(`${name}: ${err.code === 'EXDEV' ? "can't move between drives, copy it instead" : err.message}`);
     }
   }
@@ -793,20 +982,26 @@ ipcMain.handle('local-delete', async (_e, paths) => {
   }
 });
 
-// -- The server --
+// =================================================================================================
+// FILES TAB, RIGHT SIDE: THE SERVER'S FILES (SFTP, see sftp.js)
+//   The same actions on the server over the SSH login. Server deletes are permanent (SFTP has no bin).
+// =================================================================================================
 
+// List a server folder; "." (the default) resolves to the user's home folder.
 tool('remote-list', filesOn, async (d) => {
   const remote = await getRemote();
   const dir = await remote.realpath(str(d.path) || '.');
   return { path: dir, entries: await remote.list(dir) };
 });
 
+// New server folder.
 tool('remote-mkdir', filesOn, async (d) => {
   if (!str(d.dir) || !str(d.name, 255) || d.name.includes('/')) return { error: 'Enter a folder name without slashes.' };
   await (await getRemote()).mkdir(`${d.dir.replace(/\/$/, '')}/${d.name}`);
   return { ok: true };
 });
 
+// New empty server file.
 tool('remote-mkfile', filesOn, async (d) => {
   if (!str(d.dir) || !str(d.name, 255) || d.name.includes('/')) return { error: 'Enter a file name without slashes.' };
   const remote = await getRemote();
@@ -816,6 +1011,7 @@ tool('remote-mkfile', filesOn, async (d) => {
   return { ok: true };
 });
 
+// Rename a server item within its folder; never overwrites.
 tool('remote-rename', filesOn, async (d) => {
   if (!str(d.from) || !str(d.newName, 255) || d.newName.includes('/')) return { error: 'Enter a name without slashes.' };
   const remote = await getRemote();
@@ -835,7 +1031,7 @@ tool('remote-move', filesOn, async (d) => {
   for (const from of d.paths.slice(0, 1000)) {
     if (!str(from)) continue;
     const name = from.slice(from.lastIndexOf('/') + 1);
-    const to = `${dest === '/' ? '' : dest}/${name}`;
+    const to = `${dest === '/' ? '' : dest}/${name}`; // avoid "//name" at the root
     try {
       if (from === to) continue; // already in that folder
       if (dest === from || dest.startsWith(`${from}/`)) skipped.push(`${name}: can't move a folder into itself`);
@@ -851,20 +1047,28 @@ tool('remote-move', filesOn, async (d) => {
   return { ok: true, moved, skipped };
 });
 
+// Delete server items for good (there is no bin over SFTP). The root folder is never deleted.
 tool('remote-delete', filesOn, async (d) => {
   const remote = await getRemote();
   for (const p of Array.isArray(d.paths) ? d.paths.slice(0, 1000) : []) if (str(p) && p !== '/') await remote.remove(p);
   return { ok: true };
 });
 
+// =================================================================================================
+// COPYING BETWEEN THIS COMPUTER AND THE SERVER: UPLOAD, DOWNLOAD, CANCEL
+//   One copy runs at a time (session.op); the Files tab queues the rest (see tool-files.js).
+//   Progress is pushed to the screen as 'progress' messages.
+// =================================================================================================
 /** Names that already exist in the destination folder (so the screen can ask before replacing). */
 tool('transfer-conflicts', filesOn, async (d) => {
   const names = (Array.isArray(d.names) ? d.names : []).filter((n) => str(n, 255));
   if (!str(d.destDir)) return { conflicts: [] };
   if (d.direction === 'up') {
+    // Uploading: look in the server folder.
     const there = new Set((await (await getRemote()).list(d.destDir)).map((e) => e.name));
     return { conflicts: names.filter((n) => there.has(n)) };
   }
+  // Downloading or copying locally: look in the local folder.
   const fold = (n) => (process.platform === 'win32' ? n.toLowerCase() : n); // Windows ignores capitals in names
   const there = new Set(fs.readdirSync(d.destDir).map(fold));
   return { conflicts: names.filter((n) => there.has(fold(n))) };
@@ -877,15 +1081,17 @@ tool('transfer', filesOn, async (d) => {
   const destDir = str(d.destDir);
   if (!items.length || !destDir || !['up', 'down', 'local'].includes(d.direction)) return { error: 'Choose something to copy first.' };
   const remote = d.direction === 'local' ? null : await getRemote();
-  const ctl = new AbortController();
+  const ctl = new AbortController(); // 'cancel-transfer' aborts this
   session.op = ctl;
-  const mine = session;
+  const mine = session; // the session may be replaced while we await, so keep our own reference
   try {
+    // Work out the total size first so the progress bar can show a percentage.
     let total = 0;
     for (const p of items) total += d.direction === 'down' ? await remote.size(p) : Remote.localSize(p);
     let done = 0;
     let last = 0;
     let current = '';
+    /** Send progress to the screen, at most every 100 ms unless forced. */
     const send = (force) => {
       const now = Date.now();
       if (!force && now - last < 100) return;
@@ -900,7 +1106,7 @@ tool('transfer', filesOn, async (d) => {
       },
       onFile: (name) => {
         current = name;
-        send(true);
+        send(true); // always show a new file name straight away
       },
     };
     for (const p of items) {
@@ -919,13 +1125,20 @@ tool('transfer', filesOn, async (d) => {
 
 ipcMain.handle('cancel-transfer', () => session?.op?.abort());
 
+// =================================================================================================
+// TERMINAL TAB: SHELLS ON THE SERVER AND ON THIS COMPUTER
+//   kind 'ssh' opens a shell channel on the SSH login; kind 'local' starts PowerShell or the login shell
+//   here (localterm.js). Output goes to the screen as 'term-data' messages.
+// =================================================================================================
 // Terminals: any number of sessions. kind "ssh" is a shell on the server over the same SSH login, kind "local" is a
 // shell on this computer. Each session has an id made by the screen (t1, t2, ...). --
 
 const MAX_TERMINALS = 12;
-const ID_RE = /^t\d{1,5}$/;
+const ID_RE = /^t\d{1,5}$/; // terminal ids made by tool-terminal.js
+/** Whether config.yaml allows this kind of terminal. */
 const kindOn = (kind) => termOn() && (kind === 'ssh' || (kind === 'local' && F.tools.local_terminal));
 
+// Start a shell for a terminal tab. Output is pushed to the screen with 'term-data'; the end with 'term-exit'.
 tool('term-open', () => true, async (d) => {
   const id = String(d.id || '');
   const kind = d.kind === 'local' ? 'local' : 'ssh';
@@ -933,10 +1146,12 @@ tool('term-open', () => true, async (d) => {
   if (!kindOn(kind)) return { error: OFF_TOOL };
   if (session.terms.has(id)) return { ok: true, running: true };
   if (session.terms.size >= MAX_TERMINALS) return { error: `At most ${MAX_TERMINALS} terminals can be open. Close one first.` };
+  // Keep the size within sensible limits.
   const cols = Math.min(Math.max(Number(d.cols) || 80, 10), 500);
   const rows = Math.min(Math.max(Number(d.rows) || 24, 2), 200);
   const mine = session;
   const emit = (text) => win?.webContents.send('term-data', id, text);
+  /** The shell ended: forget it (unless it was already replaced) and tell the screen, unless we're disconnecting. */
   const ended = (self) => {
     if (mine.terms.get(id) === self) mine.terms.delete(id);
     if (!mine.closing) win?.webContents.send('term-exit', id);
@@ -946,6 +1161,7 @@ tool('term-open', () => true, async (d) => {
     mine.terms.set(id, handle);
     return { ok: true };
   }
+  // A shell on the server: an interactive SSH channel with a pseudo-terminal.
   const stream = await new Promise((resolve, reject) => {
     session.conn.shell({ term: 'xterm-256color', cols, rows }, (err, s) => (err ? reject(err) : resolve(s)));
   });
@@ -956,19 +1172,22 @@ tool('term-open', () => true, async (d) => {
   return { ok: true };
 });
 
+// Keystrokes from the screen (64 KB at most per call).
 ipcMain.handle('term-write', (_e, id, data) => {
   if (termOn() && session?.terms.has(id) && typeof data === 'string' && data.length <= 65536) session.terms.get(id).write(data);
 });
 
+// The terminal was resized. Both ssh2 streams and localterm handles have setWindow(rows, cols, ...).
 ipcMain.handle('term-resize', (_e, id, cols, rows) => {
   if (termOn() && session?.terms.has(id) && Number.isInteger(cols) && Number.isInteger(rows) && cols > 0 && rows > 0) {
     session.terms.get(id).setWindow(rows, cols, 0, 0);
   }
 });
 
+// The tab was closed: end its shell.
 ipcMain.handle('term-close', (_e, id) => {
   const t = session?.terms.get(id);
-  session?.terms.delete(id);
+  session?.terms.delete(id); // delete first, so the exit isn't reported back to the screen
   try {
     t?.close();
   } catch {
@@ -976,21 +1195,34 @@ ipcMain.handle('term-close', (_e, id) => {
   }
 });
 
+// =================================================================================================
+// CLIPBOARD: COPY AND PASTE FOR THE TERMINAL
+//   The sandboxed screen can't reach the clipboard itself, so it asks here.
+// =================================================================================================
 // Copy / paste for the terminal, through the system clipboard (works in and outside the app)
 ipcMain.handle('clipboard-write', (_e, text) => {
   if (typeof text === 'string' && text.length <= 5_000_000) clipboard.writeText(text);
 });
 ipcMain.handle('clipboard-read', () => clipboard.readText());
 
-// ---- Updates: the "Check for updates" button. The work is done in updater.js. ----
+// =================================================================================================
+// UPDATES: THE "CHECK FOR UPDATES" BUTTON
+//   updater.js compares this copy with GitHub and builds the new version; this part asks the user,
+//   runs the installer and quits.
+// =================================================================================================
 
-let updating = false;
+let updating = false; // stops two updates running at once
 
+/**
+ * Check for an update, ask the user, build it, then run the installer and quit.
+ * @returns {Promise<{message: string}>} text to show under the button
+ */
 async function updateApp() {
   const status = (text) => win?.webContents.send('update-status', text);
   const found = await updater.check(app.isPackaged);
   if (found.state === 'current') return { message: 'You have the latest version.' };
 
+  // Build the text of the "update?" question.
   const notes = [];
   if (found.state === 'unknown') notes.push("This copy can't be compared with GitHub, so the version there may not be newer.");
   else notes.push(`What's new:\n${found.changes.slice(0, 8).map((c) => `- ${c.slice(0, 120)}`).join('\n')}`);
@@ -1026,11 +1258,13 @@ async function updateApp() {
     if (ready.response !== 0) return { message: 'Update not installed.' };
   }
 
+  // Keep a copy of an edited config.yaml in the data folder, since the installer replaces the app's folder.
   if (app.isPackaged && config.source && !config.source.startsWith(app.getAppPath())) {
     const keep = path.join(app.getPath('userData'), 'config.yaml');
     if (path.resolve(config.source) !== path.resolve(keep)) fs.copyFileSync(config.source, keep);
   }
   status('Installing…');
+  // Start the installer on its own (detached), so it keeps running after this app quits.
   await new Promise((resolve, reject) => {
     const p = spawn(installer, [], { detached: true, stdio: 'ignore' });
     p.once('error', reject);
@@ -1054,8 +1288,14 @@ ipcMain.handle('update-app', async () => {
     updating = false;
   }
 });
+// Don't leave a half-finished build running after the app closes.
 app.on('will-quit', () => updater.cancel());
 
+// =================================================================================================
+// THE WINDOW AND START-UP
+//   Creates the one BrowserWindow (sandboxed, with preload.js as its only bridge) once Electron is ready.
+// =================================================================================================
+/** Create the main window and load the app screen into it. */
 function createWindow() {
   win = new BrowserWindow({
     width: 1280,
@@ -1065,6 +1305,7 @@ function createWindow() {
     backgroundColor: palette.bg,
     title: 'SSH Portal',
     icon: path.join(__dirname, '..', 'style', 'icons', 'SSH_Portal_Icon_Sqaure.png'),
+    // The app screen gets only window.portal (from preload.js), never Node itself.
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -1074,12 +1315,13 @@ function createWindow() {
   });
   win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, '..', 'index.html'));
-  win.on('resize', layout);
+  win.on('resize', layout); // keep the web page sized to the window
   win.on('leave-full-screen', () => {
     if (full) setFull(false); // e.g. the OS took the window out of full screen
   });
 }
 
+// Start up: the data folder is only available once Electron is ready.
 app.whenReady().then(() => {
   store = createStore(app.getPath('userData'));
   createWindow();

@@ -9,6 +9,10 @@
   <script src="functions/theme-init.js"></script>
 </head>
 <body>
+  <!-- =============================================================================================
+       CONNECT SCREEN: sidebar (Saved, Recent, Theme, Updates) and the connect form
+         Shown when not connected. Driven by functions/renderer.js.
+       ========================================================================================= -->
   <main id="connect-screen">
     <aside id="sidebar">
       <button id="new-btn" type="button">+ New connection</button>
@@ -111,6 +115,10 @@
     </section>
   </main>
 
+  <!-- =============================================================================================
+       TAB BAR: shown after connecting
+         The web pages themselves are not in this file: main.js places them under this bar as Chromium views.
+       ========================================================================================= -->
   <header id="bar" hidden>
     <nav id="tabs"></nav>
     <input id="local-url" hidden spellcheck="false" placeholder="Type an address and press Enter" aria-label="Address">
@@ -129,7 +137,13 @@
     Disconnect and add one under "Web pages to open after connecting".</p>
 
   <div id="fs-strip" hidden title="Click to leave full screen (or press Esc)"></div>
+  <!-- =============================================================================================
+       TOOL PANEL: where the Files and Terminal tabs are drawn (by tool-files.js / tool-terminal.js)
+       ========================================================================================= -->
   <section id="tool-panel" hidden></section>
+  <!-- =============================================================================================
+       SHARED DIALOG: used by tools.js for every question (ask, confirm)
+       ========================================================================================= -->
   <dialog id="dialog">
     <form method="dialog">
       <h3 id="dlg-title"></h3>
@@ -144,6 +158,9 @@
     </form>
   </dialog>
 
+  <!-- =============================================================================================
+       SCRIPTS: loaded in this order because each uses the ones before it
+       ========================================================================================= -->
   <script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
   <script src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
   <script src="functions/tools.js"></script>
