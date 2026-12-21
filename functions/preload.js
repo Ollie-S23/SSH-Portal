@@ -1,6 +1,11 @@
 /**
  * @file preload.js: a small safe bridge between the app screen (renderer.js) and main.js.
  *
+ * Electron type: PRELOAD SCRIPT (attached to the app window by main.js through webPreferences.preload).
+ *   Why: It runs inside the app screen before index.html's own scripts, in a separate isolated world, and is the
+ *   only screen-side code allowed to use ipcRenderer and contextBridge. It exposes a fixed list of actions as
+ *   window.portal, so the screen can ask main.js for things without getting access to Node or Electron.
+ *
  * It exposes only the listed actions to the screen as window.portal. Each `invoke` call
  * goes to an `ipcMain.handle` of the same name in main.js and returns a promise of its result;
  * each `on...` function registers a callback for messages that main.js pushes to the screen.
@@ -81,6 +86,14 @@ contextBridge.exposeInMainWorld('portal', {
   // --- Clipboard (the renderer has no direct clipboard access) ---
   clipboardWrite: (text) => ipcRenderer.invoke('clipboard-write', text),
   clipboardRead: () => ipcRenderer.invoke('clipboard-read'),
+
+  // --- Downloads started by web pages (the download button in the tab bar) ---
+  downloadCancel: (id) => ipcRenderer.invoke('download-cancel', id),
+  downloadOpen: (id) => ipcRenderer.invoke('download-open', id),
+  downloadShow: (id) => ipcRenderer.invoke('download-show', id),
+  downloadFolder: () => ipcRenderer.invoke('download-folder'),
+  downloadClear: () => ipcRenderer.invoke('download-clear'),
+  onDownload: (callback) => ipcRenderer.on('download', (_event, info) => callback(info)),
 
   // --- Session controls ---
   reload: () => ipcRenderer.invoke('reload'),

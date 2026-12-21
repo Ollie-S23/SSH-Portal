@@ -1,6 +1,10 @@
 /**
  * @file config.js: reads config.yaml, the file that switches app features on and off.
  *
+ * Electron type: MAIN PROCESS (helper module, loaded by main.js with require; uses no Electron APIs).
+ *   Why: It reads config.yaml from disk with fs before the window exists. Free of Electron, so it can be tested with
+ *   plain Node.
+ *
  * No Electron code here, so it can be tested on its own. It understands the small part of YAML
  * the config file uses: "section:" lines, indented "key: value" lines, and # comments.
  * A line that is commented out (or deleted) simply uses the default value below.
@@ -49,6 +53,8 @@ const SCHEMA = {
     fullscreen_button: { type: 'boolean', default: true },
     new_tab_button: { type: 'boolean', default: true },
     remember_site_data: { type: 'boolean', default: true },
+    downloads_button: { type: 'boolean', default: true },
+    downloads_ask_where: { type: 'boolean', default: false },
   },
   // Built-in tool tabs (file browser and terminals).
   tools: {

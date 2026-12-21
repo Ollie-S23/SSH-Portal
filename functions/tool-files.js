@@ -1,6 +1,10 @@
 /**
  * @file tool-files.js: the "Files" tab. Two folders side by side: this computer on the left, the server on the right.
  *
+ * Electron type: RENDERER PROCESS (app screen script, loaded by a <script> tag in index.html).
+ *   Why: It draws the Files tab. The actual file and SFTP work happens in main.js and sftp.js, because the sandboxed
+ *   screen can't touch files; this file asks for it through window.portal.
+ *
  * Browse, sort, filter, search, make files and folders, rename, delete, move items into a folder (drag onto it),
  * and copy files or whole folders between the two sides (buttons, F5, or drag and drop).
  * Talks to main.js through window.portal.

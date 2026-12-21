@@ -1,6 +1,10 @@
 /* ------------------------------------------------------------------
    style.css: the main stylesheet. It sets up the whole app.
 
+   Electron type: RENDERER STYLESHEET (loaded by index.html in the app screen).
+   Why: it styles the HTML the renderer draws. It does not style the server's web pages, which are
+   separate views with their own CSS.
+
    1. Loads every built-in theme from style/themes/ (one file per theme).
       Imported themes are added by the app at run time (see functions/themes.js).
    2. Everything below is the shared layout. It only uses the theme variables
@@ -428,3 +432,40 @@ dialog #dlg-check { width: auto; margin: 0; flex: none; }
 #dlg-check-row[hidden] { display: none; }
 #dlg-note { margin: -6px 0 14px; font-size: 12px; color: var(--accent); }
 #dlg-note[hidden] { display: none; }
+
+/* =================================================================================================
+   DOWNLOAD BUTTON AND "RECENT DOWNLOADS" LIST (tab bar)
+     The ring around the button fills as files download; the list opens below it.
+   ============================================================================================== */
+#dl-wrap { position: relative; }
+#dl-btn { position: relative; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+#dl-btn svg { position: absolute; inset: 0; margin: auto; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#dl-btn .dl-icon { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; }
+#dl-btn .dl-ring { width: 30px; height: 30px; transform: rotate(-90deg); } /* start the ring at the top */
+#dl-btn .dl-ring circle { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 81.68; stroke-dashoffset: 81.68; opacity: 0; transition: stroke-dashoffset 0.3s; }
+#dl-btn.busy .dl-ring circle { opacity: 1; }
+#dl-btn.busy .dl-icon { stroke: var(--accent); }
+#dl-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: 360px; padding: 12px; display: flex; flex-direction: column; gap: 8px; color: var(--text); background: var(--option-bg); border: 1px solid var(--input-border); border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); }
+.dl-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+.dl-close { width: 26px; height: 26px; padding: 0; border-radius: 50%; line-height: 1; }
+/* the × is drawn with two lines so it sits exactly in the middle of the circle (a font's × doesn't) */
+#dl-menu .dl-close { position: relative; flex: none; padding: 0; }
+#dl-menu .dl-close::before, #dl-menu .dl-close::after { content: ''; position: absolute; left: 50%; top: 50%; width: 11px; height: 2px; border-radius: 1px; background: currentColor; transform: translate(-50%, -50%) rotate(45deg); }
+#dl-menu .dl-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.dl-list { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; }
+.dl-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 6px; border-radius: var(--radius); }
+.dl-row:hover { background: var(--btn-bg); }
+.dl-file { width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-linejoin: round; }
+.dl-row.completed .dl-file { stroke: var(--accent); }
+.dl-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#dl-menu .dl-name { padding: 0; border: 0; background: none; text-align: left; font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-name:disabled { opacity: 1; cursor: default; }
+#dl-menu .dl-name:not(:disabled):hover { text-decoration: underline; background: none; }
+.dl-text small { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-row.cancelled small:not(.dl-where), .dl-row.interrupted small:not(.dl-where) { color: var(--danger); }
+.dl-text progress { width: 100%; height: 6px; accent-color: var(--accent); }
+.dl-act { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+.dl-foot { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--input-border); }
+.dl-foot .link { font-size: 12px; }
+.dl-msg { margin: 0; font-size: 12px; color: var(--danger); }
+.dl-msg:empty { display: none; }

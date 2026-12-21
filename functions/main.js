@@ -1,6 +1,12 @@
 /**
  * @file main.js: the app's entry point (Electron main process).
  *
+ * Electron type: MAIN PROCESS (the entry point).
+ *   Why: package.json's "main" field points here, so Electron runs this file first. Only the main process may create
+ *   windows and web page views (WebContentsView), show dialogs, use the clipboard and Recycle Bin, and handle
+ *   certificate errors, so all of that lives here, along with the ipcMain handlers that answer the screen's
+ *   requests.
+ *
  * Opens the window, signs in over SSH, builds the tabs for the server's web pages,
  * sets up tunnels and auto-detect, and saves connections. Also answers every request
  * the app screen makes through window.portal (see preload.js), each as an ipcMain.handle below.
@@ -11,7 +17,7 @@
 //   Loads Electron, Node and this project's modules, then the few variables that change while the app runs:
 //   the window, the open web page views, and the live connection (`session`).
 // =================================================================================================
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, clipboard } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, clipboard, Menu } = require('electron');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
@@ -132,6 +138,87 @@ function layout() {
 }
 
 /**
+ * Open a link in the tab if it is allowed there (the server and its tunnels, or any web address in an
+ * address tab); send other websites to the normal browser. Used for "open in new window" links and the
+ * right-click menu's "Open link".
+ * @param {Electron.WebContents} wc the tab's page
+ * @param {{local?: boolean}} page the tab
+ * @param {string} url
+ */
+function openLink(wc, page, url) {
+  try {
+    const u = new URL(url);
+    if (isOwn(u) || (page.local && /^https?:$/.test(u.protocol))) wc.loadURL(url);
+    else if (u.protocol === 'http:' || u.protocol === 'https:') shell.openExternal(url);
+  } catch {
+    /* ignore bad URLs */
+  }
+}
+
+// =================================================================================================
+// RIGHT-CLICK MENU ON WEB PAGES
+//   Electron has no built-in right-click menu, so this builds one from what was clicked (the
+//   'context-menu' event's params): an image, a link, a text box, selected text, or the page itself.
+//   "Save image" / "Save link" use downloadURL(), so the file goes through the download list.
+// =================================================================================================
+/**
+ * Build and show the right-click menu for a web page.
+ * @param {Electron.WebContents} wc the page that was right-clicked
+ * @param {{local?: boolean}} page the tab
+ * @param {Electron.ContextMenuParams} params what was under the mouse
+ */
+function showPageMenu(wc, page, params) {
+  const items = [];
+  const sep = () => items.length && items[items.length - 1].type !== 'separator' && items.push({ type: 'separator' });
+  const web = (url) => /^(https?|data|blob):/i.test(url || '');
+
+  if (params.linkURL && web(params.linkURL)) {
+    items.push(
+      { label: 'Open link', click: () => openLink(wc, page, params.linkURL) },
+      { label: 'Open link in your browser', visible: /^https?:/i.test(params.linkURL), click: () => shell.openExternal(params.linkURL) },
+      { label: 'Save link as…', click: () => saveAs(wc, params.linkURL) },
+      { label: 'Copy link address', click: () => clipboard.writeText(params.linkURL) },
+    );
+  }
+  if (params.mediaType === 'image' && web(params.srcURL)) {
+    sep();
+    items.push(
+      { label: 'Save image as…', click: () => saveAs(wc, params.srcURL) },
+      { label: 'Copy image', click: () => wc.copyImageAt(params.x, params.y) },
+      { label: 'Copy image address', visible: !/^data:/i.test(params.srcURL), click: () => clipboard.writeText(params.srcURL) },
+    );
+  }
+  if (params.isEditable) {
+    sep();
+    const f = params.editFlags;
+    items.push(
+      { label: 'Undo', enabled: f.canUndo, click: () => wc.undo() },
+      { label: 'Redo', enabled: f.canRedo, click: () => wc.redo() },
+      { type: 'separator' },
+      { label: 'Cut', enabled: f.canCut, click: () => wc.cut() },
+      { label: 'Copy', enabled: f.canCopy, click: () => wc.copy() },
+      { label: 'Paste', enabled: f.canPaste, click: () => wc.paste() },
+      { label: 'Select all', enabled: f.canSelectAll, click: () => wc.selectAll() },
+    );
+  } else if (params.selectionText.trim()) {
+    sep();
+    items.push({ label: 'Copy', click: () => wc.copy() });
+  }
+  if (!items.length) {
+    // right-click on the page itself
+    const nav = wc.navigationHistory;
+    items.push(
+      { label: 'Back', enabled: nav.canGoBack(), click: () => nav.goBack() },
+      { label: 'Forward', enabled: nav.canGoForward(), click: () => nav.goForward() },
+      { label: 'Reload', click: () => wc.reload() },
+      { type: 'separator' },
+      { label: 'Select all', click: () => wc.selectAll() },
+    );
+  }
+  Menu.buildFromTemplate(items).popup({ window: win });
+}
+
+/**
  * Get the web view for a tab, creating and loading it the first time.
  * @param {{id: string, url: string, name: string, local?: boolean, remember?: boolean}} page
  * @returns {WebContentsView}
@@ -153,13 +240,7 @@ function ensureView(page) {
   // Links that open a new window stay in the tab if they are on the server;
   // other websites go to the normal browser.
   wc.setWindowOpenHandler(({ url }) => {
-    try {
-      const u = new URL(url);
-      if (isOwn(u) || (page.local && /^https?:$/.test(u.protocol))) wc.loadURL(url);
-      else if (u.protocol === 'http:' || u.protocol === 'https:') shell.openExternal(url);
-    } catch {
-      /* ignore bad URLs */
-    }
+    openLink(wc, page, url);
     return { action: 'deny' }; // never open a real new window
   });
   // Same rule for links clicked inside the page.
@@ -185,6 +266,9 @@ function ensureView(page) {
     wc.on('did-navigate', report);
     wc.on('did-navigate-in-page', report);
   }
+
+  // Right-click menu (Electron shows none by default): save/copy images, copy links, cut/copy/paste.
+  wc.on('context-menu', (_e, params) => showPageMenu(wc, page, params));
 
   // Esc leaves full screen (the page itself never sees it while in full screen)
   wc.on('before-input-event', (event, input) => {
@@ -1206,6 +1290,139 @@ ipcMain.handle('clipboard-write', (_e, text) => {
 ipcMain.handle('clipboard-read', () => clipboard.readText());
 
 // =================================================================================================
+// DOWNLOADS: FILES THAT WEB PAGES DOWNLOAD (the download button in the tab bar)
+//   Each session the web page tabs use fires 'will-download' when a page starts a download. The file is
+//   saved straight to the Downloads folder (with " (1)" added if the name is taken, like a browser), or
+//   wherever the user picks in a Save As box for the right-click menu's "Save … as…". Its
+//   progress is sent to the screen as 'download' messages for the download button's list.
+// =================================================================================================
+const downloads = new Map(); // id -> { item: DownloadItem, info: what the screen is sent }
+let downloadCount = 0; // makes ids d1, d2, ... (never reused)
+const MAX_DOWNLOADS = 30; // finished downloads kept in the list
+const askWhere = new Set(); // addresses started by "Save … as…": these show the Save As box
+let lastSaveDir = ''; // folder last picked in the Save As box (offered first next time)
+
+/**
+ * Download an address and let the user choose where to save it (the right-click menu's "Save … as…").
+ * @param {Electron.WebContents} wc the page the address came from
+ * @param {string} url
+ */
+function saveAs(wc, url) {
+  askWhere.add(url);
+  wc.downloadURL(url);
+}
+
+/**
+ * A free file path in a folder: name, then "name (1)", "name (2)" ... Downloads still in progress count as taken.
+ * @param {string} dir - folder to save in
+ * @param {string} name - file name the website suggested
+ * @returns {string}
+ */
+function freeDownloadPath(dir, name) {
+  const ext = path.extname(name);
+  const base = path.basename(name, ext);
+  const busy = new Set([...downloads.values()].filter((d) => d.info.state === 'progressing').map((d) => d.info.path.toLowerCase()));
+  let target = path.join(dir, name);
+  for (let n = 1; fs.existsSync(target) || busy.has(target.toLowerCase()); n++) target = path.join(dir, `${base} (${n})${ext}`);
+  return target;
+}
+
+/**
+ * What the screen needs to show one download.
+ * @param {string} id
+ * @param {Electron.DownloadItem} item
+ * @returns {{id: string, name: string, path: string, folder: string, received: number, total: number, state: string, paused: boolean}}
+ */
+function downloadInfo(id, item) {
+  const where = item.getSavePath();
+  return {
+    id,
+    name: path.basename(where),
+    path: where,
+    folder: path.dirname(where),
+    received: item.getReceivedBytes(),
+    total: item.getTotalBytes(), // 0 when the server doesn't say
+    state: item.getState(), // 'progressing' | 'completed' | 'cancelled' | 'interrupted'
+    paused: item.isPaused(),
+  };
+}
+
+/** Show the overall progress of running downloads on the taskbar icon (-1 hides it). */
+function updateTaskbar() {
+  const running = [...downloads.values()].map((d) => d.info).filter((i) => i.state === 'progressing' && i.total > 0);
+  const total = running.reduce((n, i) => n + i.total, 0);
+  win?.setProgressBar(total ? running.reduce((n, i) => n + i.received, 0) / total : -1);
+}
+
+/** Drop the oldest finished downloads so the list stays short (the files are not touched). */
+function trimDownloads() {
+  const done = [...downloads.keys()].filter((id) => downloads.get(id).info.state !== 'progressing');
+  for (const id of done.slice(0, Math.max(0, done.length - MAX_DOWNLOADS))) downloads.delete(id);
+}
+
+/**
+ * Report every download one session starts (the web page tabs use three sessions, see app.whenReady).
+ * @param {Electron.Session} ses
+ */
+function watchDownloads(ses) {
+  ses.on('will-download', (_event, item) => {
+    if (!F.tabs.downloads_button) return; // switched off: Electron asks where to save, as before
+    const id = `d${++downloadCount}`;
+    // Ask where to save for "Save … as…" (or every time, with tabs.downloads_ask_where); otherwise save
+    // straight to Downloads. basename: never trust a folder part in the file name a website suggests.
+    const ask = askWhere.delete(item.getURLChain()[0] || item.getURL()) || F.tabs.downloads_ask_where;
+    const name = path.basename(item.getFilename()) || 'download';
+    if (ask) item.setSaveDialogOptions({ title: 'Save as', defaultPath: freeDownloadPath(lastSaveDir || app.getPath('downloads'), name) });
+    else item.setSavePath(freeDownloadPath(app.getPath('downloads'), name));
+    /** Send this download's latest state to the screen. */
+    const send = () => {
+      // Save As box still open (no path yet), or closed with Cancel: nothing to show.
+      if (!item.getSavePath()) return;
+      if (ask) lastSaveDir = path.dirname(item.getSavePath());
+      const info = downloadInfo(id, item);
+      downloads.set(id, { item, info });
+      win?.webContents.send('download', info);
+      updateTaskbar();
+    };
+    item.on('updated', send);
+    item.once('done', () => {
+      send();
+      trimDownloads();
+    });
+    send();
+  });
+}
+
+/**
+ * The download with this id, if any.
+ * @param {unknown} id
+ */
+const downloadById = (id) => (typeof id === 'string' ? downloads.get(id) : undefined);
+
+ipcMain.handle('download-cancel', (_e, id) => {
+  const d = downloadById(id);
+  if (d && d.info.state === 'progressing') d.item.cancel();
+});
+// Open a finished file with its usual program (like clicking it in a browser's download list).
+ipcMain.handle('download-open', async (_e, id) => {
+  const d = downloadById(id);
+  if (!d || d.info.state !== 'completed') return { error: 'That download is not finished.' };
+  const problem = await shell.openPath(d.info.path); // '' when it worked
+  return problem ? { error: problem } : { ok: true };
+});
+// Show the file, selected, in File Explorer / Finder.
+ipcMain.handle('download-show', (_e, id) => {
+  const d = downloadById(id);
+  if (d && d.info.state === 'completed') shell.showItemInFolder(d.info.path);
+});
+ipcMain.handle('download-folder', () => shell.openPath(app.getPath('downloads')));
+// Forget finished downloads (the files themselves stay where they are).
+ipcMain.handle('download-clear', () => {
+  for (const [id, d] of downloads) if (d.info.state !== 'progressing') downloads.delete(id);
+  return [...downloads.values()].map((d) => d.info);
+});
+
+// =================================================================================================
 // UPDATES: THE "CHECK FOR UPDATES" BUTTON
 //   updater.js compares this copy with GitHub and builds the new version; this part asks the user,
 //   runs the installer and quits.
@@ -1324,6 +1541,9 @@ function createWindow() {
 // Start up: the data folder is only available once Electron is ready.
 app.whenReady().then(() => {
   store = createStore(app.getPath('userData'));
+  // Downloads from server pages (the default session) and from "+" address tabs (their own sessions).
+  const { session } = require('electron');
+  for (const ses of [session.defaultSession, session.fromPartition('persist:portal-local'), session.fromPartition('portal-local-temp')]) watchDownloads(ses);
   createWindow();
 });
 app.on('window-all-closed', () => app.quit());

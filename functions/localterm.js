@@ -2,6 +2,10 @@
  * @file localterm.js: a command-line session on THIS computer (PowerShell on Windows, your login shell on macOS/Linux),
  * for the "This computer" terminal tab.
  *
+ * Electron type: MAIN PROCESS (helper module, loaded by main.js with require; uses no Electron APIs).
+ *   Why: It starts a shell through node-pty, a native Node module that only the main process can load. Free of
+ *   Electron, so it can be tested with plain Node.
+ *
  * It needs a pseudo-terminal, which the node-pty package provides (ready-made files for Windows, macOS
  * and Linux are included, nothing is compiled). Electron-free so it can be tested on its own.
  * Reference: https://github.com/homebridge/node-pty-prebuilt-multiarch

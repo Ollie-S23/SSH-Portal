@@ -5,6 +5,10 @@
  * Use "+ Server" and "+ This computer" to open more, click a tab to swap, and x to close one.
  * Shown with xterm.js (https://xtermjs.org, MIT licence). Every session keeps running while you look at another one.
  * Talks to main.js through window.portal.
+ *
+ * Electron type: RENDERER PROCESS (app screen script, loaded by a <script> tag in index.html).
+ *   Why: It draws the terminals with xterm.js, a browser library. The shells themselves run in main.js (ssh2 or
+ *   node-pty), because the sandboxed screen can't start processes; output and keys pass through window.portal.
  */
 
 (() => {

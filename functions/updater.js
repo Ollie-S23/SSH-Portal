@@ -1,6 +1,10 @@
 /**
  * @file updater.js: the "Check for updates" button on the launch screen (Windows only).
  *
+ * Electron type: MAIN PROCESS (helper module, loaded by main.js with require; uses no Electron APIs).
+ *   Why: It calls the GitHub API and runs npm, tar and taskkill with child_process, which only the main process may
+ *   do. Free of Electron, so it can be tested with plain Node.
+ *
  * It compares this copy with the main branch on GitHub. If you agree to update, it downloads that exact commit to a
  * temporary folder, builds the installer there (npm ci, then electron-builder) and hands the installer back to main.js.
  * Building needs Node.js on this computer. Your project folder is never changed. Electron-free so it can be tested.

@@ -1,6 +1,10 @@
 /**
  * @file themes.js: everything to do with theme files, with no Electron code so it can be tested alone.
  *
+ * Electron type: MAIN PROCESS (helper module, loaded by main.js with require; uses no Electron APIs).
+ *   Why: It checks, copies and deletes theme files with fs, which the sandboxed screen can't do. main.js adds the
+ *   file pickers (Electron dialogs) around it.
+ *
  * Checks that a theme .css file is correctly formatted and uniquely named, adds it to the app's
  * own themes folder, lists the built-in and imported themes, and removes imported ones.
  */

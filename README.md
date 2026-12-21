@@ -30,6 +30,40 @@ The portable version also updates to the installed app. Your own `config.yaml` i
     style/themes/         one Theme_<Name>.css per theme, plus Theme_TEMPLATE.css
     style/icons/          icons (SSH_Portal_Icon_Sqaure.png is the app icon)
 
+## Electron file types
+
+An Electron app is split into three kinds of script: the **main process** (one Node.js process with full system
+access that runs the app), **renderer processes** (sandboxed web pages, one per window or view) and **preload
+scripts** (a small bridge that runs inside a page before its own scripts). Electron only finds the main file by
+itself, through `"main"` in `package.json`; the preload is named in `webPreferences.preload` and renderer scripts
+are ordinary `<script>` tags. Each file below says the same at the top of the file.
+
+| File | Electron type | Why it is that type |
+| --- | --- | --- |
+| `functions/main.js` | Main process (entry point) | Named by `"main"` in `package.json`. Only the main process can create windows and web page views, show dialogs, use the clipboard and Recycle Bin, and answer the screen's `ipcMain` requests |
+| `functions/ssh.js` | Main process (helper) | Opens SSH connections with ssh2; the sandboxed screen can't use the network |
+| `functions/tunnel.js` | Main process (helper) | Listens on a local TCP port with Node's `net` |
+| `functions/discover.js` | Main process (helper) | Runs commands and probes ports through ssh2 and Node's `tls` |
+| `functions/sftp.js` | Main process (helper) | Reads and writes files locally (`fs`) and on the server (SFTP) |
+| `functions/localterm.js` | Main process (helper) | Starts a local shell with node-pty, a native Node module |
+| `functions/store.js` | Main process (helper) | Saves connections and host keys to JSON files with `fs` |
+| `functions/config.js` | Main process (helper) | Reads `config.yaml` from disk before the window exists |
+| `functions/themes.js` | Main process (helper) | Checks, copies and deletes theme files with `fs` |
+| `functions/updater.js` | Main process (helper) | Calls GitHub and runs npm, tar and taskkill with `child_process` |
+| `functions/preload.js` | Preload script | Attached to the app window by `webPreferences.preload`; the only screen-side code allowed to use `ipcRenderer` and `contextBridge`, so it exposes `window.portal` |
+| `functions/renderer.js` | Renderer (app screen script) | Draws the connect form, lists, tab bar and themes; no Node access, asks main.js through `window.portal` |
+| `functions/tools.js` | Renderer (app screen script) | Builds page elements and dialogs and switches the tool panel |
+| `functions/tool-files.js` | Renderer (app screen script) | Draws the Files tab; the file and SFTP work itself happens in the main process |
+| `functions/tool-terminal.js` | Renderer (app screen script) | Draws terminals with xterm.js; the shells run in the main process |
+| `functions/fuzzy.js` | Renderer (app screen script) | File-name search for the Files tab (also loadable in Node for tests) |
+| `functions/theme-init.js` | Renderer (app screen script, in `<head>`) | Applies the saved theme before the first frame is drawn |
+| `functions/stamp.js` | Build script (plain Node) | Run by `npm run dist` (`predist`); never runs inside the app |
+| `index.html` | Renderer page | Loaded into the window by `win.loadFile()`; the server's web pages are separate views, not part of it |
+| `style/style.css`, `style/themes/*.css` | Renderer stylesheets | Style the app screen only |
+| `config.yaml` | Data read by the main process | Feature switches, read by `config.js` at start-up |
+| `package.json` | Project file | Names the main file (`"main"`), the npm scripts and the electron-builder settings |
+| `functions/build-info.json` | Data read by the main process | Written by `stamp.js`; tells `updater.js` which commit this build is |
+
 ## Using it
 
 - **Address, port, username**: any SSH server. Port defaults to 22.
@@ -71,6 +105,14 @@ The portable version also updates to the installed app. Your own `config.yaml` i
   Open up to 12, switch between them with the small tabs, close one with its ×. Tab completion works.
   Copy: select text and press Ctrl+C (with nothing selected, Ctrl+C is the normal interrupt) or Ctrl+Shift+C. Paste: Ctrl+V,
   Ctrl+Shift+V, or right-click. Right-click also copies a selection.
+- **Right-click menu** on web pages: save or copy an image, open, save or copy a link, cut/copy/paste in text
+  boxes, and back/forward/reload on the page. "Save image as…" and "Save link as…" go into the download list.
+- **Downloads**: a file a web page downloads (in any tab) is saved to your Downloads folder, with " (1)" added if
+  the name is taken. A download button appears in the tab bar: its ring fills while files download, and clicking it
+  shows the recent downloads with their size, state and folder. Click a finished file's name to open it, or
+  "Show in folder" to see it in File Explorer. The taskbar icon shows progress too. Switch it off with
+  `tabs.downloads_button` in config.yaml (downloads then ask where to save). Right-click "Save image as…" /
+  "Save link as…" always ask where to save; set `tabs.downloads_ask_where: true` to be asked for every download.
 - **Saved / Recent**: click an entry to fill the form. Tick "Keep in the Saved list" to pin it when you connect,
   or press **Save** (next to Connect) to save the details without connecting. After you load a saved entry and
   edit it, the button reads **Save changes** and updates that entry. Once you change a field, **Save as copy**

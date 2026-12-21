@@ -2,6 +2,10 @@
  * @file tools.js: shared helpers for the built-in tools (Files and Terminal): building page elements,
  * formatting sizes and dates, small question/confirm dialogs, and showing one tool at a time in the panel.
  * Loaded before tool-files.js, tool-terminal.js and renderer.js.
+ *
+ * Electron type: RENDERER PROCESS (app screen script, loaded by a <script> tag in index.html before the tools).
+ *   Why: It builds page elements and dialogs and switches the tool panel, which is screen work. Sandboxed: it
+ *   reaches main.js only through window.portal.
  */
 
 /**

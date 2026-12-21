@@ -101,6 +101,14 @@ tabs:
   # computer so you stay signed in; otherwise they are forgotten when the app closes.
   remember_site_data: true
 
+  # Show the download button in the tab bar. Files that web pages download are saved to your
+  # Downloads folder and listed there with their progress and location. If false, each download
+  # asks where to save it and there is no list.
+  downloads_button: true
+  # Ask where to save every download (like Chrome's "Ask where to save each file").
+  # false: save straight to Downloads; the right-click "Save image as…" / "Save link as…" still ask.
+  downloads_ask_where: false
+
 
 # ----------------------------------------------------------------------------
 #  TOOLS: the "Terminal" and "Files" tabs shown after connecting

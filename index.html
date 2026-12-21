@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<!-- Electron type: RENDERER PAGE (the app screen). main.js loads it into the window with win.loadFile().
+     Why: it is the HTML the screen draws; it runs sandboxed with no Node access, and talks to main.js only
+     through window.portal from preload.js. Server web pages are NOT in here: main.js shows them as views. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -123,6 +126,13 @@
     <nav id="tabs"></nav>
     <input id="local-url" hidden spellcheck="false" placeholder="Type an address and press Enter" aria-label="Address">
     <span id="host-label"></span>
+    <div id="dl-wrap" hidden>
+      <button id="dl-btn" type="button" title="Downloads" aria-label="Downloads" aria-haspopup="true" aria-expanded="false">
+        <svg class="dl-ring" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/></svg>
+        <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m-4-4 4 4 4-4M5 19h14"/></svg>
+      </button>
+      <div id="dl-menu" role="dialog" aria-label="Recent downloads" hidden></div>
+    </div>
     <div id="cog-wrap">
       <button id="cog-btn" type="button" title="Settings" aria-haspopup="true" aria-expanded="false">&#9881;</button>
       <div id="cog-menu" hidden>

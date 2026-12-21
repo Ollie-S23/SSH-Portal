@@ -1,6 +1,10 @@
 /**
  * @file store.js: saves connections (never passwords) and server host-key fingerprints to disk,
  * keeps the Recent list trimmed, and checks the web page list a connection is given.
+ *
+ * Electron type: MAIN PROCESS (helper module, loaded by main.js with require; uses no Electron APIs).
+ *   Why: It reads and writes JSON files in the app's data folder with fs, which the sandboxed screen can't reach.
+ *   main.js passes it the folder path, so it needs no Electron itself.
  */
 
 const fs = require('fs');

@@ -1,6 +1,10 @@
 /**
  * @file discover.js: the auto-detect feature.
  *
+ * Electron type: MAIN PROCESS (helper module, loaded by main.js with require; uses no Electron APIs).
+ *   Why: It runs commands on the server and probes ports through ssh2 and Node's tls module, which the sandboxed
+ *   screen can't use. Free of Electron, so it can be tested with plain Node.
+ *
  * Asks the server which ports are listening, then tests each one for a web page (HTTP or HTTPS).
  * All probing goes through the existing SSH connection, so it also finds pages that only
  * listen on the server's own localhost.

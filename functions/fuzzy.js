@@ -1,6 +1,10 @@
 /**
  * @file fuzzy.js: the search behind the Files tab. It finds names even if you skip letters or make a small typo.
  *
+ * Electron type: RENDERER PROCESS (app screen script, loaded by a <script> tag in index.html).
+ *   Why: It scores file names for the Files tab search, which is pure screen logic. It also exports itself for Node,
+ *   so it can be tested outside Electron.
+ *
  * Every word you type has to match, in any order. No page or Electron code here, so it can be tested on its own.
  * Loaded both as a browser script (defines the global `Fuzzy`) and as a Node module (for tests).
  */

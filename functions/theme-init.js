@@ -1,6 +1,10 @@
 /**
  * @file theme-init.js: applies the saved theme as the page loads.
  *
+ * Electron type: RENDERER PROCESS (app screen script, loaded in index.html's <head>).
+ *   Why: It must run in the page before anything is drawn, so the saved theme applies to the very first frame. It
+ *   only uses localStorage and the <html> element, so it needs no bridge.
+ *
  * Runs before the page is drawn, so there is no flash of the wrong colours.
  * Imported themes are not known yet at this point, so any well-formed theme id is accepted here.
  * renderer.js then checks the theme still exists and falls back to the default if it does not.
