@@ -8,7 +8,7 @@
  */
 
 const fs = require('fs');
-const { INFO_FILE, gitInfo } = require('./updater');
+const { INFO_FILE, gitInfo } = require('../main-process/updater');
 
 // Ask git for the current commit, then write it to the build-info file that gets packaged with the app.
 gitInfo()

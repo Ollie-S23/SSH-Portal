@@ -1,70 +1,185 @@
-# SSH Portal
+<a id="readme-top"></a>
 
-Small Electron app. Sign in to any SSH server, then open its web pages in tabs inside the app.
+<!-- PROJECT SHIELDS -->
+[![Contributors][contributors-shield]][contributors-url]
+[![Forks][forks-shield]][forks-url]
+[![Stargazers][stars-shield]][stars-url]
+[![Issues][issues-shield]][issues-url]
+[![MIT License][license-shield]][license-url]
+[![LinkedIn][linkedin-shield]][linkedin-url]
 
-## Run it (Windows PowerShell, needs Node.js LTS from nodejs.org)
+<!-- PROJECT LOGO -->
+<br />
+<div align="center">
+  <a href="https://github.com/Ollie-S23/SSH-Portal">
+    <img src="style/icons/SSH_Portal_Icon_Sqaure.png" alt="SSH Portal logo" width="80" height="80">
+  </a>
 
-    npm install
-    npm start
+  <h3 align="center">SSH Portal</h3>
 
-## Build the app (optional)
+  <p align="center">
+    Sign in to any SSH server, then open its web pages, files and terminal in tabs inside one app.
+    <br />
+    <a href="dev-notes.md"><strong>Developer notes »</strong></a>
+    <br />
+    <br />
+    <a href="#usage">See it in use</a>
+    &middot;
+    <a href="https://github.com/Ollie-S23/SSH-Portal/issues/new?labels=bug">Report Bug</a>
+    &middot;
+    <a href="https://github.com/Ollie-S23/SSH-Portal/issues/new?labels=enhancement">Request Feature</a>
+  </p>
+</div>
+
+<!-- TABLE OF CONTENTS -->
+<details>
+  <summary>Table of Contents</summary>
+  <ol>
+    <li>
+      <a href="#about-the-project">About The Project</a>
+      <ul>
+        <li><a href="#built-with">Built With</a></li>
+      </ul>
+    </li>
+    <li>
+      <a href="#getting-started">Getting Started</a>
+      <ul>
+        <li><a href="#prerequisites">Prerequisites</a></li>
+        <li><a href="#installation">Installation</a></li>
+        <li><a href="#build-the-app-optional">Build the app</a></li>
+        <li><a href="#updating">Updating</a></li>
+      </ul>
+    </li>
+    <li>
+      <a href="#usage">Usage</a>
+      <ul>
+        <li><a href="#using-it">Using it</a></li>
+        <li><a href="#turning-features-on-and-off-configyaml">Turning features on and off</a></li>
+        <li><a href="#security-notes">Security notes</a></li>
+      </ul>
+    </li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#contributing">Contributing</a></li>
+    <li><a href="#license">License</a></li>
+    <li><a href="#contact">Contact</a></li>
+    <li><a href="#acknowledgments">Acknowledgments</a></li>
+    <li><a href="dev-notes.md">Developer notes (separate file)</a></li>
+  </ol>
+</details>
+
+<!-- ABOUT THE PROJECT -->
+## About The Project
+
+> **This README is for people using SSH Portal.** If you want to read or change the code, see
+> [dev-notes.md](dev-notes.md): how the app is built, how its files talk to each other, how to add a feature, and a
+> reference of every function.
+>
+> **More themes** are available in the [SSH Portal Themes](https://github.com/Ollie-S23/SSH-Portal-Themes) library:
+> download a theme's `.css` file and add it with **Import…** under Theme on the launch screen.
+
+[![SSH Portal showing a server's dashboard in a tab][product-screenshot]](https://github.com/Ollie-S23/SSH-Portal)
+
+SSH Portal is a small desktop app for home servers and homelabs. You sign in once over SSH, and the server's web pages
+(Cockpit, Portainer, Jellyfin, Pi-hole, your own dashboards …) open as tabs inside the app, even ones that only listen
+on the server itself, through an SSH tunnel.
+
+Here's what it does:
+* Opens the server's web pages in tabs, with optional SSH tunnels and auto-detection of the ports that serve web pages
+* A **Files** tab with two panes (this computer and the server, over SFTP) for copying, moving, renaming and deleting
+* A **Terminal** tab with shells on the server and on your own computer
+* "+" tabs for any other website, a download list and a right-click menu like a normal browser
+* Saved and recent connections (never passwords), themes you can import and export, and switches in `config.yaml`
+  to turn any feature off
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+### Built With
+
+* [![Electron][Electron-badge]][Electron-url]
+* [![Node.js][Node-badge]][Node-url]
+* [![JavaScript][JS-badge]][JS-url]
+* [![HTML5][HTML-badge]][HTML-url]
+* [![CSS3][CSS-badge]][CSS-url]
+* [ssh2](https://github.com/mscdex/ssh2) (SSH, SFTP and tunnels), [xterm.js](https://xtermjs.org/) (terminal screen),
+  [node-pty](https://github.com/homebridge/node-pty-prebuilt-multiarch) (local shell) and
+  [electron-builder](https://www.electron.build/) (Windows installer)
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- GETTING STARTED -->
+## Getting Started
+
+To run SSH Portal from the source code, or build your own installer, follow these steps.
+
+### Prerequisites
+
+* [Node.js LTS](https://nodejs.org/) (includes npm). Check it's installed:
+  ```sh
+  node --version
+  npm --version
+  ```
+* [Git](https://git-scm.com/), to clone the project
+* An SSH server to connect to (any Linux server, Raspberry Pi, NAS …)
+
+### Installation
+
+1. Clone the repo
+   ```sh
+   git clone https://github.com/Ollie-S23/SSH-Portal.git
+   cd SSH-Portal
+   ```
+2. Install the npm packages
+   ```sh
+   npm install
+   ```
+3. Start the app
+   ```sh
+   npm start
+   ```
+4. Optional: change what's switched on in `config.yaml` (see [Turning features on and off](#turning-features-on-and-off-configyaml))
+
+### Build the app (optional)
+
+Build on the system you want the app for (electron-builder makes macOS apps only on a Mac):
 
     npm run dist
 
-Two files appear in the `dist` folder: `SSH Portal Setup <version>.exe` installs the app (Start menu, Installed apps),
-and `SSH Portal <version>.exe` is portable and runs without installing.
+`npm run dist` builds for the computer you run it on. The files appear in the `dist` folder:
 
-## Updating
+| System | Command | What you get |
+| --- | --- | --- |
+| Windows | `npm run dist` or `npm run dist:win` | `SSH Portal Setup <version>.exe` installs the app (Start menu, Installed apps); `SSH Portal <version>.exe` is portable and runs without installing |
+| macOS | `npm run dist` or `npm run dist:mac` | `SSH Portal-<version>.dmg` (open it and drag the app to Applications) and a `.zip` of the app |
+| Linux | `npm run dist` or `npm run dist:linux` | `SSH Portal-<version>.AppImage` (make it executable and run it, no install) and `ssh-portal_<version>_amd64.deb` (install with `sudo apt install ./ssh-portal_<version>_amd64.deb`) |
+
+The macOS app isn't signed with an Apple developer certificate. A copy you build yourself opens normally; a copy
+downloaded from somewhere else needs right-click, then **Open** the first time.
+
+### Updating
 
 Click **Check for updates** at the bottom left of the launch screen. If the `main` branch on GitHub is newer, the app
-downloads it, builds it on your computer, installs it and reopens. This needs Windows and Node.js, and takes a few minutes.
-The portable version also updates to the installed app. Your own `config.yaml` is kept: it is copied to the app's data folder
-(`%APPDATA%`), and one placed next to the `.exe` still takes priority. If a build fails, see `update.log` in that folder.
+downloads it and builds it on your computer, then installs it. This needs [Node.js](https://nodejs.org/) and takes a few
+minutes. How it is installed depends on your system:
 
-## Folder layout
+- **Windows**: the installer runs and the new version opens. The portable version also updates to the installed app.
+- **macOS**: the app closes, the new `SSH Portal.app` replaces the old one, and it opens again. When you run it from the
+  source code, the update is installed into Applications.
+- **Linux, AppImage**: the AppImage file is replaced with the new one and the app restarts.
+- **Linux, .deb or source code**: the new `.deb` is saved in Downloads and opens in your software installer. Install it
+  there, then reopen SSH Portal.
 
-    index.html            the app screen
-    config.yaml           turns features on/off (true/false)
-    functions/            all JavaScript (main.js starts the app; config.js reads config.yaml)
-    style/style.css       main stylesheet (layout; loads the themes)
-    style/themes/         one Theme_<Name>.css per theme, plus Theme_TEMPLATE.css
-    style/icons/          icons (SSH_Portal_Icon_Sqaure.png is the app icon)
+Your own `config.yaml` is kept: it is copied to the app's data folder (`%APPDATA%\ssh-portal` on Windows,
+`~/Library/Application Support/ssh-portal` on macOS, `~/.config/ssh-portal` on Linux), and one placed next to the app
+(the Windows `.exe` or the Linux AppImage) still takes priority. If a build fails, see `update.log` in that folder.
 
-## Electron file types
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-An Electron app is split into three kinds of script: the **main process** (one Node.js process with full system
-access that runs the app), **renderer processes** (sandboxed web pages, one per window or view) and **preload
-scripts** (a small bridge that runs inside a page before its own scripts). Electron only finds the main file by
-itself, through `"main"` in `package.json`; the preload is named in `webPreferences.preload` and renderer scripts
-are ordinary `<script>` tags. Each file below says the same at the top of the file.
+<!-- USAGE EXAMPLES -->
+## Usage
 
-| File | Electron type | Why it is that type |
-| --- | --- | --- |
-| `functions/main.js` | Main process (entry point) | Named by `"main"` in `package.json`. Only the main process can create windows and web page views, show dialogs, use the clipboard and Recycle Bin, and answer the screen's `ipcMain` requests |
-| `functions/ssh.js` | Main process (helper) | Opens SSH connections with ssh2; the sandboxed screen can't use the network |
-| `functions/tunnel.js` | Main process (helper) | Listens on a local TCP port with Node's `net` |
-| `functions/discover.js` | Main process (helper) | Runs commands and probes ports through ssh2 and Node's `tls` |
-| `functions/sftp.js` | Main process (helper) | Reads and writes files locally (`fs`) and on the server (SFTP) |
-| `functions/localterm.js` | Main process (helper) | Starts a local shell with node-pty, a native Node module |
-| `functions/store.js` | Main process (helper) | Saves connections and host keys to JSON files with `fs` |
-| `functions/config.js` | Main process (helper) | Reads `config.yaml` from disk before the window exists |
-| `functions/themes.js` | Main process (helper) | Checks, copies and deletes theme files with `fs` |
-| `functions/updater.js` | Main process (helper) | Calls GitHub and runs npm, tar and taskkill with `child_process` |
-| `functions/preload.js` | Preload script | Attached to the app window by `webPreferences.preload`; the only screen-side code allowed to use `ipcRenderer` and `contextBridge`, so it exposes `window.portal` |
-| `functions/renderer.js` | Renderer (app screen script) | Draws the connect form, lists, tab bar and themes; no Node access, asks main.js through `window.portal` |
-| `functions/tools.js` | Renderer (app screen script) | Builds page elements and dialogs and switches the tool panel |
-| `functions/tool-files.js` | Renderer (app screen script) | Draws the Files tab; the file and SFTP work itself happens in the main process |
-| `functions/tool-terminal.js` | Renderer (app screen script) | Draws terminals with xterm.js; the shells run in the main process |
-| `functions/fuzzy.js` | Renderer (app screen script) | File-name search for the Files tab (also loadable in Node for tests) |
-| `functions/theme-init.js` | Renderer (app screen script, in `<head>`) | Applies the saved theme before the first frame is drawn |
-| `functions/stamp.js` | Build script (plain Node) | Run by `npm run dist` (`predist`); never runs inside the app |
-| `index.html` | Renderer page | Loaded into the window by `win.loadFile()`; the server's web pages are separate views, not part of it |
-| `style/style.css`, `style/themes/*.css` | Renderer stylesheets | Style the app screen only |
-| `config.yaml` | Data read by the main process | Feature switches, read by `config.js` at start-up |
-| `package.json` | Project file | Names the main file (`"main"`), the npm scripts and the electron-builder settings |
-| `functions/build-info.json` | Data read by the main process | Written by `stamp.js`; tells `updater.js` which commit this build is |
+### Using it
 
-## Using it
+![The connect screen with a saved connection and one web page](images/connect-screen.png)
 
 - **Address, port, username**: any SSH server. Port defaults to 22.
 - **Sign in with**: password, or a private key file (with optional passphrase).
@@ -80,14 +195,14 @@ are ordinary `<script>` tags. Each file below says the same at the top of the fi
   a tab for every port that answers HTTP or HTTPS. Ports bound only to localhost are tunnelled
   automatically. Up to 12 are added, and the tab names come from each page's title.
   This needs a normal shell login on the server. Ports you listed by hand are not added twice.
-- **Theme**: bottom of the left sidebar. Built-in: Futuristic (Blue, Red, Green) and Basic (White, Black). The default is Black (`DEFAULT_THEME` in `functions/theme-init.js`).
+- **Theme**: bottom of the left sidebar. Built-in: Futuristic (Blue, Red, Green) and Basic (White, Black). The default is Black (`DEFAULT_THEME` in `functions/renderer/theme-init.js`).
   Your choice is remembered. If the chosen theme is ever removed, the app goes back to the default and says so.
   - **Import…** adds one or more `Theme_<Name>.css` files (the name may end in `_futuristic` or `_basic`, as the built-in ones do). They are checked first (file name format, one rule, every setting present, unique id and display name, no `@import`/`url()`/markup) and a clear reason is shown for any that are refused. Importing a file with the same id as a theme you already imported **replaces** it (edit the file, import again); built-in themes can't be replaced.
   - **More themes**: the [SSH Portal Themes](https://github.com/Ollie-S23/SSH-Portal-Themes) library has additional themes. Download a theme's `.css` file, then add it with **Import…**.
   - **Export…** saves the selected theme as a file. **Template…** saves `Theme_TEMPLATE.css`, which explains every setting and the file name format (`Theme_<Name>.css`, optionally ending `_futuristic` or `_basic`; letters/numbers/hyphens, unique id). The id in the rule is the lowercase name; with an ending it can also be `<name>-futuristic` / `<name>-basic`, so `Theme_Orange_futuristic.css` and `Theme_Orange_basic.css` can both be imported.
   - **Delete** removes an imported theme (built-in ones cannot be deleted). Imported themes live in the app's data folder, in `themes`.
   - To make a built-in theme the default, move the `:root,` prefix in its file and change `DEFAULT_THEME`.
-  - Checker code: `functions/themes.js`.
+  - Checker code: `functions/main-process/themes.js`.
 - **Files tab**: after connecting, two panes like WinSCP: this computer on the left, the server on the right.
   Browse (double-click to open a folder, type a path, Up, Refresh, drive list), make folders (F7) and empty files (Shift+F4), rename (F2),
   delete (Delete key; local files go to the Recycle Bin / Trash), and copy files or whole folders between the two:
@@ -100,11 +215,32 @@ are ordinary `<script>` tags. Each file below says the same at the top of the fi
   - **Search** (Ctrl+F): finds names in the open folder, best match first, even with skipped letters or small typos
     (`cfgyml` or `confg` finds `config.yaml`). It doesn't look inside subfolders. Esc shows everything again.
   - Anything hidden by a search or filter is unselected, so it can't be deleted or copied by accident.
+
+  ![The Files tab: this computer on the left, the server on the right](images/files-tab.png)
+
 - **Terminal tab**: after connecting, a tab with command-line sessions, like PuTTY. "+ Server" opens a shell on the server
   over the same SSH login; "+ This computer" opens a shell on your own computer (PowerShell on Windows, your login shell on Mac/Linux).
   Open up to 12, switch between them with the small tabs, close one with its ×. Tab completion works.
   Copy: select text and press Ctrl+C (with nothing selected, Ctrl+C is the normal interrupt) or Ctrl+Shift+C. Paste: Ctrl+V,
   Ctrl+Shift+V, or right-click. Right-click also copies a selection.
+
+  ![The Terminal tab with a shell on the server](images/terminal-tab.png)
+
+- **Address tabs ("+")**: the "+" at the end of the tab bar opens any web address in a tab on this computer (not through
+  the server). Type a new address in the box at the top and press Enter to go there.
+  - **Remember site data**: each address tab either keeps the site's cookies and sign-ins on this computer (so you stay
+    signed in next time) or forgets them when the app closes. You choose when you open the tab, and you're asked again
+    whenever the tab moves to a different site, whether you typed the address, clicked a link or were redirected.
+    Each question shows the address it is about.
+  - The **Remembered / Not remembered** button next to the address box shows the choice for the site on screen; click
+    it to change it. You stay signed in either way: the site's cookies move with the choice.
+  - **Remind URL on start** (in the settings cog, on by default): asks "Remember this site?" whenever a tab opens an
+    address or moves to a different site. Turn it off to stop asking: a **Default for new sites** drop-down appears
+    (**Remember** or **Forget**), and that choice is used. You can still change any tab with the button next to the
+    address box.
+  - **Remind me every time about tab saving on address change or close** (in the settings cog, on by default): before
+    a tab leaves a site or is closed, it shows that site's address and whether its data is remembered, so you can
+    change your mind or cancel. Turn it off to close tabs and change sites without the reminder.
 - **Right-click menu** on web pages: save or copy an image, open, save or copy a link, cut/copy/paste in text
   boxes, and back/forward/reload on the page. "Save image as…" and "Save link as…" go into the download list.
 - **Downloads**: a file a web page downloads (in any tab) is saved to your Downloads folder, with " (1)" added if
@@ -121,7 +257,23 @@ are ordinary `<script>` tags. Each file below says the same at the top of the fi
   Recent keeps the last 15 unsaved connections.
 - If SSH fails, you get "Failed: <reason>" and no pages open.
 
-## Security notes
+### Turning features on and off (config.yaml)
+
+`config.yaml` lists every feature with a comment. Change `true` to `false` to turn one off, or comment the line out
+(`#`) to use its default (on). Close and reopen the app to apply. Switched-off features are hidden and also refused by the program.
+Sections: `connection` (password / key login, auto-detect and its page limit, custom pages, SSH tunnels, self-signed certificates),
+`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect, Full screen, "+" address tab, remember site data), `tools` (Files, Terminal, This computer shell), `themes` (theme picker, import, export, template, delete), `updates` (Check for updates button).
+The app looks for it in these places, in order, and uses the first one it finds:
+
+1. Next to the app, so a built copy can be changed without rebuilding: next to the `.exe` on Windows (installed or
+   portable) or next to the `.AppImage` file on Linux.
+2. The app's data folder: `%APPDATA%\ssh-portal` on Windows, `~/Library/Application Support/ssh-portal` on macOS,
+   `~/.config/ssh-portal` on Linux. Use this on macOS and for the Linux `.deb`. The update button also keeps a copy here.
+3. The copy built into the app.
+
+The server identity check (host key) and "passwords are never stored" can't be turned off.
+
+### Security notes
 
 - Passwords and key passphrases are never saved. Only address, port, username, key file path
   and the page list are stored (in the app's data folder).
@@ -130,55 +282,90 @@ are ordinary `<script>` tags. Each file below says the same at the top of the fi
 - Self-signed certificates are accepted only for https pages you listed, for that server.
 - Links to other websites open in your normal browser.
 
-## References
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-**SSH connection, tunnels and auto-detect** (`ssh.js`, `tunnel.js`, `discover.js`)
-- ssh2 (SSH client for Node: shell, SFTP, `forwardOut`): https://github.com/mscdex/ssh2
-- SSH protocol, RFC 4251 (architecture): https://www.rfc-editor.org/rfc/rfc4251
-- RFC 4252 (authentication: password, public key): https://www.rfc-editor.org/rfc/rfc4252
-- RFC 4253 (transport, host keys and fingerprints): https://www.rfc-editor.org/rfc/rfc4253
-- RFC 4254 (channels: shell, port forwarding): https://www.rfc-editor.org/rfc/rfc4254
-- Node.js `net` and `tls` (port probing, certificate checks): https://nodejs.org/api/net.html, https://nodejs.org/api/tls.html
+<!-- ROADMAP -->
+## Roadmap
 
-**Terminal tab** (`tool-terminal.js`, `localterm.js`)
-- xterm.js (terminal screen): https://xtermjs.org/ , addon guide: https://xtermjs.org/docs/guides/using-addons , fit addon: https://xtermjs.org/docs/api/addons/fit
-- node-pty prebuilt (local shell): https://github.com/homebridge/node-pty-prebuilt-multiarch
-- Pseudo-terminals on Linux/Mac: https://man7.org/linux/man-pages/man7/pty.7.html
-- Pseudo-terminals on Windows (ConPTY): https://devblogs.microsoft.com/commandline/windows-command-line-introducing-the-windows-pseudo-console-conpty/
-- PuTTY user manual (look and feel only): https://www.chiark.greenend.org.uk/~sgtatham/putty/docs.html
+- [x] Web page tabs with SSH tunnels and auto-detect
+- [x] Files tab (two panes, SFTP, drag and drop, copy queue)
+- [x] Terminal tab (server and this computer)
+- [x] Themes with import, export and a template
+- [x] Download list and right-click menu on web pages
+- [x] Code sorted into `main-process/`, `preload/` and `renderer/` folders
+- [x] Builds and in-app updates for macOS and Linux
+- [ ] Check the sender of every IPC message (an item on Electron's security checklist)
 
-**Files tab** (`sftp.js`, `tool-files.js`, `fuzzy.js`)
-- SFTP protocol drafts (v3 is what OpenSSH speaks): https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02 , latest draft: https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-13
-- SFTP overview: https://en.wikipedia.org/wiki/SSH_File_Transfer_Protocol
-- WinSCP Commander interface (two panes, F5/F7/F2; look and feel only): https://winscp.net/eng/docs/ui_commander , shortcuts: https://winscp.net/eng/docs/ui_commander_key , file panels: https://winscp.net/eng/docs/ui_file_panel
-- Electron `shell.trashItem` (local deletes go to the Recycle Bin / Trash): https://www.electronjs.org/docs/latest/api/shell
+See the [open issues](https://github.com/Ollie-S23/SSH-Portal/issues) for proposed features and known issues.
 
-**Electron app structure** (`main.js`, `preload.js`, `renderer.js`)
-- WebContentsView (the server's pages and address tabs): https://www.electronjs.org/docs/latest/api/web-contents-view
-- BrowserWindow (full screen, bounds): https://www.electronjs.org/docs/latest/api/browser-window
-- ipcMain / ipcRenderer (`window.portal` calls): https://www.electronjs.org/docs/latest/api/ipc-main
-- contextBridge and context isolation: https://www.electronjs.org/docs/latest/api/context-bridge , https://www.electronjs.org/docs/latest/tutorial/context-isolation
-- Process sandbox and security checklist: https://www.electronjs.org/docs/latest/tutorial/security
-- Sessions and partitions (address tabs: remembered vs forgotten site data): https://www.electronjs.org/docs/latest/api/session
-- App events, including `certificate-error`: https://www.electronjs.org/docs/latest/api/app
-- Clipboard (terminal copy / paste): https://www.electronjs.org/docs/latest/api/clipboard
-- Dialogs (open / save pickers): https://www.electronjs.org/docs/latest/api/dialog
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-**Config, themes and screens** (`config.js`, `themes.js`, `style/`)
-- YAML 1.2 (the `config.yaml` format): https://yaml.org/spec/1.2.2/
-- CSS custom properties (theme colours): https://developer.mozilla.org/en-US/docs/Web/CSS/Using_CSS_custom_properties
-- `<dialog>` element (prompts and the Remember site data box): https://developer.mozilla.org/en-US/docs/Web/HTML/Element/dialog
-- Content Security Policy: https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP
-- Node.js `fs` and `path` (saved connections, theme files): https://nodejs.org/api/fs.html , https://nodejs.org/api/path.html
+<!-- CONTRIBUTING -->
+## Contributing
 
-**Packaging**
-- electron-builder (`npm run dist`, portable `.exe`, `asarUnpack` for node-pty): https://www.electron.build/
+Suggestions and fixes are welcome. Read [dev-notes.md](dev-notes.md) first: it explains where code goes and how to
+[add a feature](dev-notes.md#adding-a-feature).
 
-## Turning features on and off (config.yaml)
+1. Fork the project
+2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a pull request
 
-`config.yaml` lists every feature with a comment. Change `true` to `false` to turn one off, or comment the line out
-(`#`) to use its default (on). Close and reopen the app to apply. Switched-off features are hidden and also refused by the program.
-Sections: `connection` (password / key login, auto-detect and its page limit, custom pages, SSH tunnels, self-signed certificates),
-`saved` (Saved list, Recent list and its size), `tabs` (Reload, Disconnect, Full screen, "+" address tab, remember site data), `tools` (Files, Terminal, This computer shell), `themes` (theme picker, import, export, template, delete), `updates` (Check for updates button).
-The app looks for it next to the `.exe` first, so the portable build can be changed without rebuilding; otherwise it uses the copy built in.
-The server identity check (host key) and "passwords are never stored" can't be turned off.
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- LICENSE -->
+## License
+
+Distributed under the MIT License. See `LICENSE` for more information.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- CONTACT -->
+## Contact
+
+Oliver Scott - [GitHub](https://github.com/Ollie-S23) - [LinkedIn](https://www.linkedin.com/in/oliverscottmelbourne) - oliverscott.business@gmail.com
+
+Project Link: [https://github.com/Ollie-S23/SSH-Portal](https://github.com/Ollie-S23/SSH-Portal)
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- ACKNOWLEDGMENTS -->
+## Acknowledgments
+
+* [Electron](https://www.electronjs.org/)
+* [ssh2](https://github.com/mscdex/ssh2)
+* [xterm.js](https://xtermjs.org/)
+* [node-pty prebuilt](https://github.com/homebridge/node-pty-prebuilt-multiarch)
+* [electron-builder](https://www.electron.build/)
+* [SSH Portal Themes](https://github.com/Ollie-S23/SSH-Portal-Themes), the extra theme library
+* [Best-README-Template](https://github.com/othneildrew/Best-README-Template), the layout of this README
+* [Img Shields](https://shields.io)
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- MARKDOWN LINKS & IMAGES -->
+<!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
+[contributors-shield]: https://img.shields.io/github/contributors/Ollie-S23/SSH-Portal.svg?style=for-the-badge
+[contributors-url]: https://github.com/Ollie-S23/SSH-Portal/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/Ollie-S23/SSH-Portal.svg?style=for-the-badge
+[forks-url]: https://github.com/Ollie-S23/SSH-Portal/network/members
+[stars-shield]: https://img.shields.io/github/stars/Ollie-S23/SSH-Portal.svg?style=for-the-badge
+[stars-url]: https://github.com/Ollie-S23/SSH-Portal/stargazers
+[issues-shield]: https://img.shields.io/github/issues/Ollie-S23/SSH-Portal.svg?style=for-the-badge
+[issues-url]: https://github.com/Ollie-S23/SSH-Portal/issues
+[license-shield]: https://img.shields.io/github/license/Ollie-S23/SSH-Portal.svg?style=for-the-badge
+[license-url]: https://github.com/Ollie-S23/SSH-Portal/blob/main/LICENSE
+[linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
+[linkedin-url]: https://www.linkedin.com/in/oliverscottmelbourne
+[product-screenshot]: images/screenshot.png
+[Electron-badge]: https://img.shields.io/badge/Electron-2B2E3A?style=for-the-badge&logo=electron&logoColor=9FEAF9
+[Electron-url]: https://www.electronjs.org/
+[Node-badge]: https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white
+[Node-url]: https://nodejs.org/
+[JS-badge]: https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black
+[JS-url]: https://developer.mozilla.org/en-US/docs/Web/JavaScript
+[HTML-badge]: https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white
+[HTML-url]: https://developer.mozilla.org/en-US/docs/Web/HTML
+[CSS-badge]: https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white
+[CSS-url]: https://developer.mozilla.org/en-US/docs/Web/CSS

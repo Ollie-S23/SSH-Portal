@@ -1,11 +1,11 @@
 /**
  * @file tools.js: shared helpers for the built-in tools (Files and Terminal): building page elements,
  * formatting sizes and dates, small question/confirm dialogs, and showing one tool at a time in the panel.
- * Loaded before tool-files.js, tool-terminal.js and renderer.js.
+ * Loaded before tool-files.js, tool-terminal.js and the renderer-*.js files.
  *
  * Electron type: RENDERER PROCESS (app screen script, loaded by a <script> tag in index.html before the tools).
  *   Why: It builds page elements and dialogs and switches the tool panel, which is screen work. Sandboxed: it
- *   reaches main.js only through window.portal.
+ *   reaches the main process only through window.portal.
  */
 
 /**
@@ -25,7 +25,7 @@
 const Tools = (() => {
   const registry = new Map(); // name -> { title, build(container), onShow(), reset(context) }
   const built = new Set(); // names of tools whose pane has already been built
-  const progressHandlers = []; // callbacks for transfer progress messages from main.js
+  const progressHandlers = []; // callbacks for transfer progress messages from main-files.js
   let active = null; // name of the tool on screen, or null
   let context = { home: '' }; // shared info for tools; home is this computer's home folder
 
@@ -164,7 +164,7 @@ const Tools = (() => {
           field.oninput = null;
           // The OK button submits with value "ok"; Escape or Cancel leave 'cancel' (set below).
           const accepted = dlg.returnValue === 'ok';
-          if (check && input) resolve(accepted ? { value: field.value, checked: checkBox.checked } : null);
+          if (check) resolve(accepted ? { value: input ? field.value : '', checked: checkBox.checked } : null);
           else resolve(accepted ? (input ? field.value : true) : input ? null : false);
         },
         { once: true },
@@ -216,6 +216,17 @@ const Tools = (() => {
    * @returns {Promise<boolean>}
    */
   const confirm = (title, text, ok = 'OK', danger = false) => openDialog({ title, text, ok, danger });
+  /**
+   * Ask yes/no with a tick box. Resolves to { checked }, or null if cancelled.
+   * @memberof Tools
+   * @param {string} title
+   * @param {string} text
+   * @param {string} ok - OK button label
+   * @param {string} checkText - label next to the tick box
+   * @param {boolean} checkValue - whether the box starts ticked
+   * @returns {Promise<{checked: boolean}|null>}
+   */
+  const confirmCheck = (title, text, ok, checkText, checkValue) => openDialog({ title, text, ok, check: { text: checkText, value: checkValue } });
 
   // ===============================================================================================
   // TOOL PANEL: REGISTER, SHOW AND HIDE THE TOOLS
@@ -290,10 +301,10 @@ const Tools = (() => {
   }
 
   // ===============================================================================================
-  // COPY PROGRESS MESSAGES FROM main.js
+  // COPY PROGRESS MESSAGES FROM main-files.js
   // ===============================================================================================
   /**
-   * Listen for transfer progress messages from main.js.
+   * Listen for transfer progress messages from main-files.js.
    * @memberof Tools
    * @param {(info: object) => void} fn
    */
@@ -301,5 +312,5 @@ const Tools = (() => {
   // One IPC listener that fans out to every registered handler.
   window.portal?.onProgress((info) => progressHandlers.forEach((fn) => fn(info)));
 
-  return { el, fmtSize, fmtTime, fmtMode, ask, askCheck, confirm, register, show, hide, reset, onProgress, active: () => active };
+  return { el, fmtSize, fmtTime, fmtMode, ask, askCheck, confirm, confirmCheck, register, show, hide, reset, onProgress, active: () => active };
 })();

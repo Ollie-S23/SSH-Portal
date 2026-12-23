@@ -2,7 +2,7 @@
  * @file ssh.js: opens the SSH login (password or key file) and keeps the connection open.
  * Also checks the server's host key hasn't changed and turns errors into plain messages.
  *
- * Electron type: MAIN PROCESS (helper module, loaded by main.js with require; uses no Electron APIs).
+ * Electron type: MAIN PROCESS (helper module, loaded by main-connection.js with require; uses no Electron APIs).
  *   Why: It opens network connections through ssh2, which the sandboxed screen can't do. Keeping it free of Electron
  *   lets it be tested with plain Node.
  */

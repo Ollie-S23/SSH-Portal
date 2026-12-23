@@ -7,7 +7,7 @@
  *
  * Runs before the page is drawn, so there is no flash of the wrong colours.
  * Imported themes are not known yet at this point, so any well-formed theme id is accepted here.
- * renderer.js then checks the theme still exists and falls back to the default if it does not.
+ * renderer-themes.js then checks the theme still exists and falls back to the default if it does not.
  */
 (() => {
   const DEFAULT_THEME = 'black'; /* default theme: the file for this theme carries the ":root," fallback */

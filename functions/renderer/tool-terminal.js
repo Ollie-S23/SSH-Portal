@@ -4,16 +4,16 @@
  *   "This computer N" a shell on your own computer (can be switched off in config.yaml)
  * Use "+ Server" and "+ This computer" to open more, click a tab to swap, and x to close one.
  * Shown with xterm.js (https://xtermjs.org, MIT licence). Every session keeps running while you look at another one.
- * Talks to main.js through window.portal.
+ * Talks to main-terminal.js through window.portal.
  *
  * Electron type: RENDERER PROCESS (app screen script, loaded by a <script> tag in index.html).
- *   Why: It draws the terminals with xterm.js, a browser library. The shells themselves run in main.js (ssh2 or
+ *   Why: It draws the terminals with xterm.js, a browser library. The shells themselves run in main-terminal.js (ssh2 or
  *   node-pty), because the sandboxed screen can't start processes; output and keys pass through window.portal.
  */
 
 (() => {
   const { el } = Tools;
-  const MAX = 12; // keep in sync with MAX_TERMINALS in main.js
+  const MAX = 12; // keep in sync with MAX_TERMINALS in main-terminal.js
 
   // ===============================================================================================
   // TERMINAL COLOURS FROM THE THEME
@@ -74,7 +74,7 @@
   }
 
   /**
-   * Start (or restart) the shell for a session through main.js.
+   * Start (or restart) the shell for a session through main-terminal.js.
    * Shows an error and a "Start a new session" button if it fails.
    * @param {object} s - a session
    * @returns {Promise<void>}
@@ -241,7 +241,7 @@
     }
   }
 
-  /** Remove every session from the screen (main.js closes the shells itself on disconnect). */
+  /** Remove every session from the screen (main-connection.js closes the shells itself on disconnect). */
   function dropAll() {
     for (const s of sessions.values()) {
       s.xterm?.dispose();

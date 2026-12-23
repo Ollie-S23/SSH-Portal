@@ -1,7 +1,7 @@
 /**
  * @file config.js: reads config.yaml, the file that switches app features on and off.
  *
- * Electron type: MAIN PROCESS (helper module, loaded by main.js with require; uses no Electron APIs).
+ * Electron type: MAIN PROCESS (helper module, loaded by main-state.js with require; uses no Electron APIs).
  *   Why: It reads config.yaml from disk with fs before the window exists. Free of Electron, so it can be tested with
  *   plain Node.
  *

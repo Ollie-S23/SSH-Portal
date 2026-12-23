@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- Electron type: RENDERER PAGE (the app screen). main.js loads it into the window with win.loadFile().
-     Why: it is the HTML the screen draws; it runs sandboxed with no Node access, and talks to main.js only
-     through window.portal from preload.js. Server web pages are NOT in here: main.js shows them as views. -->
+     Why: it is the HTML the screen draws; it runs sandboxed with no Node access, and talks to the main process only
+     through window.portal from preload.js. Server web pages are NOT in here: main-web-views.js shows them as views. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -9,12 +9,12 @@
   <title>SSH Portal</title>
   <link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
   <link rel="stylesheet" href="style/style.css">
-  <script src="functions/theme-init.js"></script>
+  <script src="functions/renderer/theme-init.js"></script>
 </head>
 <body>
   <!-- =============================================================================================
        CONNECT SCREEN: sidebar (Saved, Recent, Theme, Updates) and the connect form
-         Shown when not connected. Driven by functions/renderer.js.
+         Shown when not connected. Driven by renderer-connect-form.js and renderer-connect-buttons.js.
        ========================================================================================= -->
   <main id="connect-screen">
     <aside id="sidebar">
@@ -120,11 +120,12 @@
 
   <!-- =============================================================================================
        TAB BAR: shown after connecting
-         The web pages themselves are not in this file: main.js places them under this bar as Chromium views.
+         The web pages themselves are not in this file: main-web-views.js places them under this bar as Chromium views.
        ========================================================================================= -->
   <header id="bar" hidden>
     <nav id="tabs"></nav>
     <input id="local-url" hidden spellcheck="false" placeholder="Type an address and press Enter" aria-label="Address">
+    <button id="site-remember" type="button" hidden aria-pressed="false">Remembered</button>
     <span id="host-label"></span>
     <div id="dl-wrap" hidden>
       <button id="dl-btn" type="button" title="Downloads" aria-label="Downloads" aria-haspopup="true" aria-expanded="false">
@@ -139,6 +140,9 @@
         <button id="reload-btn" type="button">Reload page</button>
         <button id="fullscreen-btn" type="button">Full screen</button>
         <label id="cog-theme-label">Theme <select id="cog-theme"></select></label>
+        <label id="cog-remind-label" class="check"><input id="cog-remind" type="checkbox"> Remind me every time about tab saving on address change or close</label>
+        <label id="cog-start-label" class="check"><input id="cog-start" type="checkbox"> Remind URL on start</label>
+        <label id="cog-default-label">Default for new sites <select id="cog-default"><option value="remember">Remember</option><option value="forget">Forget</option></select></label>
         <button id="disconnect-btn" type="button">Disconnect</button>
       </div>
     </div>
@@ -173,10 +177,21 @@
        ========================================================================================= -->
   <script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
   <script src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
-  <script src="functions/tools.js"></script>
-  <script src="functions/fuzzy.js"></script>
-  <script src="functions/tool-files.js"></script>
-  <script src="functions/tool-terminal.js"></script>
-  <script src="functions/renderer.js"></script>
+  <script src="functions/renderer/tools.js"></script>
+  <script src="functions/renderer/fuzzy.js"></script>
+  <script src="functions/renderer/tool-files.js"></script>
+  <script src="functions/renderer/tool-terminal.js"></script>
+  <!-- The app screen's own code, one job per file. They share one global scope (classic scripts), so
+       renderer-state.js comes first and renderer.js, which starts everything, comes last. -->
+  <script src="functions/renderer/renderer-state.js"></script>
+  <script src="functions/renderer/renderer-connect-form.js"></script>
+  <script src="functions/renderer/renderer-connect-buttons.js"></script>
+  <script src="functions/renderer/renderer-tab-bar.js"></script>
+  <script src="functions/renderer/renderer-address-tabs.js"></script>
+  <script src="functions/renderer/renderer-themes.js"></script>
+  <script src="functions/renderer/renderer-updates.js"></script>
+  <script src="functions/renderer/renderer-downloads.js"></script>
+  <script src="functions/renderer/renderer-cog.js"></script>
+  <script src="functions/renderer/renderer.js"></script>
 </body>
 </html>

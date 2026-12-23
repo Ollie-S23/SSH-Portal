@@ -2,7 +2,7 @@
  * @file tunnel.js: forwards a local port through the SSH connection to a port on the server,
  * so web pages that only listen on the server's localhost can be opened in a tab.
  *
- * Electron type: MAIN PROCESS (helper module, loaded by main.js with require; uses no Electron APIs).
+ * Electron type: MAIN PROCESS (helper module, loaded by main-connection.js with require; uses no Electron APIs).
  *   Why: It listens on a local TCP port with Node's net module, which only the main process may use. Keeping it free
  *   of Electron lets it be tested with plain Node.
  */

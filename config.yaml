@@ -156,6 +156,7 @@ themes:
 # ----------------------------------------------------------------------------
 updates:
   # Show the button. It compares the app with the main branch on GitHub and, if
-  # you agree, builds and installs the newest version. Needs Node.js (Windows only).
+  # you agree, builds and installs the newest version. Needs Node.js. Works on
+  # Windows, macOS and Linux (see Updating in README.md).
   # Nothing is checked or downloaded until you click it.
   update_button: true

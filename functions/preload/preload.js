@@ -1,14 +1,15 @@
 /**
- * @file preload.js: a small safe bridge between the app screen (renderer.js) and main.js.
+ * @file preload.js: a small safe bridge between the app screen (functions/renderer) and the main process
+ * (functions/main-process).
  *
  * Electron type: PRELOAD SCRIPT (attached to the app window by main.js through webPreferences.preload).
  *   Why: It runs inside the app screen before index.html's own scripts, in a separate isolated world, and is the
  *   only screen-side code allowed to use ipcRenderer and contextBridge. It exposes a fixed list of actions as
- *   window.portal, so the screen can ask main.js for things without getting access to Node or Electron.
+ *   window.portal, so the screen can ask the main process for things without getting access to Node or Electron.
  *
- * It exposes only the listed actions to the screen as window.portal. Each `invoke` call
- * goes to an `ipcMain.handle` of the same name in main.js and returns a promise of its result;
- * each `on...` function registers a callback for messages that main.js pushes to the screen.
+ * It exposes only the listed actions to the screen as window.portal. Each `invoke` call goes to an
+ * `ipcMain.handle` of the same name in one of the main-*.js parts (main.js lists them) and returns a promise
+ * of its result; each `on...` function registers a callback for messages that the main process pushes to the screen.
  */
 
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
@@ -80,8 +81,13 @@ contextBridge.exposeInMainWorld('portal', {
   siteDataKnown: (input) => ipcRenderer.invoke('site-data-known', input),
   newLocalTab: (input, remember) => ipcRenderer.invoke('new-local-tab', input, remember),
   closeLocalTab: (id) => ipcRenderer.invoke('close-local-tab', id),
-  localNavigate: (id, input) => ipcRenderer.invoke('local-navigate', id, input),
+  localNavigate: (id, input, remember) => ipcRenderer.invoke('local-navigate', id, input, remember),
   onLocalUrl: (cb) => ipcRenderer.on('local-url', (_e, id, url) => cb(id, url)),
+  // "Remember site data" for address tabs: look up an address, change the setting, keep or forget a site
+  localResolve: (input) => ipcRenderer.invoke('local-resolve', input),
+  localSetRemember: (id, remember) => ipcRenderer.invoke('local-set-remember', id, remember),
+  localKeepSite: (url, remember) => ipcRenderer.invoke('local-keep-site', url, remember),
+  onLocalLeaving: (cb) => ipcRenderer.on('local-leaving', (_e, id, url) => cb(id, url)),
 
   // --- Clipboard (the renderer has no direct clipboard access) ---
   clipboardWrite: (text) => ipcRenderer.invoke('clipboard-write', text),

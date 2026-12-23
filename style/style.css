@@ -6,7 +6,7 @@
    separate views with their own CSS.
 
    1. Loads every built-in theme from style/themes/ (one file per theme).
-      Imported themes are added by the app at run time (see functions/themes.js).
+      Imported themes are added by the app at run time (see functions/main-process/themes.js).
    2. Everything below is the shared layout. It only uses the theme variables
       (--bg, --accent, --btn-bg ...), so a theme file only has to set those.
 
@@ -218,11 +218,11 @@ legend {
 
 /* =================================================================================================
    TAB BAR (AFTER CONNECTING)
-     Its height (44px) must match BAR_HEIGHT in main.js, which places the web pages under it.
+     Its height (44px) must match BAR_HEIGHT in main-web-views.js, which places the web pages under it.
    ============================================================================================== */
 
 #bar {
-  height: 44px; /* keep in sync with BAR_HEIGHT in main.js */
+  height: 44px; /* keep in sync with BAR_HEIGHT in main-web-views.js */
   display: flex;
   align-items: center;
   gap: 8px;
@@ -282,7 +282,7 @@ legend {
    ============================================================================================== */
 #tool-panel {
   position: fixed;
-  top: 44px; /* below the tab bar: keep in sync with BAR_HEIGHT in main.js */
+  top: 44px; /* below the tab bar: keep in sync with BAR_HEIGHT in main-web-views.js */
   left: 0;
   right: 0;
   bottom: 0;
@@ -427,6 +427,12 @@ body.fs #bar { display: none; }
 #local-url { width: 280px; padding: 4px 8px; font-size: 12px; }
 #local-url[hidden] { display: none; }
 #local-url.bad { border-color: var(--danger); }
+#bar #site-remember { padding: 4px 10px; font-size: 12px; }
+#site-remember[hidden] { display: none; }
+#bar #site-remember.on { border-color: var(--accent); color: var(--accent); }
+#cog-menu #cog-remind-label, #cog-menu #cog-start-label { flex-direction: row; align-items: center; gap: 6px; color: var(--text); max-width: 260px; }
+#cog-menu #cog-default-label[hidden] { display: none; }
+#dlg-text { white-space: pre-line; } /* keep the blank lines in dialog messages */
 #dlg-check-row { margin: 0 0 14px; font-size: 13px; color: var(--text); }
 dialog #dlg-check { width: auto; margin: 0; flex: none; }
 #dlg-check-row[hidden] { display: none; }

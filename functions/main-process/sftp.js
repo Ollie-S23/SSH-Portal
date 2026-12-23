@@ -1,7 +1,7 @@
 /**
  * @file sftp.js: the server's files over the SSH login (SFTP, through ssh2). Used by the Files tab.
  *
- * Electron type: MAIN PROCESS (helper module, loaded by main.js with require; uses no Electron APIs).
+ * Electron type: MAIN PROCESS (helper module, loaded by main-files.js and main-tool-helpers.js with require; uses no Electron APIs).
  *   Why: It reads and writes files on this computer (fs) and on the server (ssh2 SFTP); the sandboxed screen has no
  *   file or network access. Free of Electron, so it can be tested with plain Node.
  *

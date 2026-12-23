@@ -2,16 +2,16 @@
  * @file tool-files.js: the "Files" tab. Two folders side by side: this computer on the left, the server on the right.
  *
  * Electron type: RENDERER PROCESS (app screen script, loaded by a <script> tag in index.html).
- *   Why: It draws the Files tab. The actual file and SFTP work happens in main.js and sftp.js, because the sandboxed
+ *   Why: It draws the Files tab. The actual file and SFTP work happens in main-files.js and sftp.js, because the sandboxed
  *   screen can't touch files; this file asks for it through window.portal.
  *
  * Browse, sort, filter, search, make files and folders, rename, delete, move items into a folder (drag onto it),
  * and copy files or whole folders between the two sides (buttons, F5, or drag and drop).
- * Talks to main.js through window.portal.
+ * Talks to main-files.js through window.portal.
  */
 
 /**
- * One file or folder as listed by main.js.
+ * One file or folder as listed by main-files.js.
  * @typedef {Object} Entry
  * @property {string} name - file or folder name
  * @property {boolean} isDir - true for folders (and links to folders)
@@ -253,7 +253,7 @@
       }
       if (result.path !== state.path) clearView(); // a new folder starts with everything shown
       state.path = result.path;
-      // Server paths are POSIX, so the parent is the path minus its last part; main.js works it out for local paths.
+      // Server paths are POSIX, so the parent is the path minus its last part; main-files.js works it out for local paths.
       state.parent = isRemote ? result.path.replace(/\/[^/]*\/?$/, '') || '/' : result.parent;
       state.sep = !isRemote && result.path.includes('\\') ? '\\' : '/';
       state.entries = result.entries;
@@ -596,7 +596,7 @@
      */
     async copy(direction, paths, names, src, dst) {
       if (!dst.state.path) return dst.say('That side has no folder open yet.', true);
-      // Ask main.js which names already exist in the destination.
+      // Ask main-files.js which names already exist in the destination.
       const c = await window.portal.transferConflicts(direction, dst.state.path, names);
       if (c.error) return src.say(c.error, true);
       if (c.conflicts.length) {
@@ -748,7 +748,7 @@
           panel.showQueue();
         }
       });
-      // Progress updates from main.js during a copy.
+      // Progress updates from main-files.js during a copy.
       Tools.onProgress((info) => {
         panel.progressBar.max = info.total || 1; // avoid a max of 0
         panel.progressBar.value = info.done;

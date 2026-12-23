@@ -2,12 +2,21 @@
   "name": "ssh-portal",
   "version": "1.0.0",
   "description": "Log in over SSH, then open the server's web pages inside the app.",
-  "main": "functions/main.js",
+  "main": "functions/main-process/main.js",
   "scripts": {
     "start": "electron .",
-    "predist": "node functions/stamp.js",
-    "dist": "electron-builder --win nsis portable",
-    "dist:installer": "electron-builder --win nsis"
+    "predist": "node functions/build-scripts/stamp.js",
+    "dist": "electron-builder",
+    "predist:win": "node functions/build-scripts/stamp.js",
+    "dist:win": "electron-builder --win nsis portable",
+    "predist:mac": "node functions/build-scripts/stamp.js",
+    "dist:mac": "electron-builder --mac dmg zip",
+    "predist:linux": "node functions/build-scripts/stamp.js",
+    "dist:linux": "electron-builder --linux AppImage deb",
+    "dist:installer": "electron-builder --win nsis",
+    "dist:update:mac": "electron-builder --mac dir",
+    "dist:update:appimage": "electron-builder --linux AppImage",
+    "dist:update:deb": "electron-builder --linux deb"
   },
   "build": {
     "appId": "local.ssh.portal",
@@ -23,7 +32,32 @@
     "icon": "style/icons/SSH_Portal_Icon_Sqaure.png",
     "asarUnpack": [
       "node_modules/@homebridge/node-pty-prebuilt-multiarch/**"
-    ]
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "style/icons/SSH_Portal_Icon_1024.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Network",
+      "icon": "style/icons/SSH_Portal_Icon_1024.png",
+      "maintainer": "Oliver Scott",
+      "synopsis": "Sign in over SSH, then open the server's web pages in tabs."
+    },
+    "publish": null
   },
   "license": "MIT",
   "dependencies": {
@@ -35,5 +69,12 @@
   "devDependencies": {
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0"
-  }
+  },
+  "author": "Oliver Scott",
+  "homepage": "https://github.com/Ollie-S23/SSH-Portal",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ollie-S23/SSH-Portal.git"
+  },
+  "desktopName": "ssh-portal.desktop"
 }
